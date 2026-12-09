@@ -1,0 +1,88 @@
+# Development plan
+
+## Milestone 0 · Scope and documentation
+
+Deliver the seven requested planning files and a source-based Rebound review. Verify that the docs agree on scope, schema, environment variables and milestones. The selected workspace had no starter source or Git checkout at inspection, so a starter-specific audit was unavailable. The Rebound reference was read from a separate temporary clone. Milestone 1 was approved with revised design and identity requirements.
+
+## Delivery milestones
+
+| Milestone and prerequisites | Acceptance criteria | Verification and manual walkthrough |
+| --- | --- | --- |
+| 1 · Foundation. Approval, destination workspace/repository, Node LTS. | App Router shell with five responsive routes, design tokens, shared header and bottom nav, clearly marked seeded demo entry and explicit empty states. Lockfile and env ignore rules in place. | Lint, typecheck, Vitest setup and production build. Playwright checks navigation, active route, keyboard focus and mobile overflow. Run the dev command, open Home and select every tab at desktop and phone width. |
+| 2 · Account and subjects. M1 and a Supabase development project. | Sign-up, sign-in/out, persisted onboarding preferences, private subject CRUD, colours and multiple exams. Start without dates or documents. Two test users have isolated data. | Run migrations against a disposable database, exercise SQL/RLS policies including cross-owner links, Playwright auth and persistence. Create a subject with two exams, refresh and verify both remain. Sign in as the second user and check the first subject is absent. |
+| 3 · Materials and topic review. M2, AI provider configuration and approved provider smoke test. | Private PDF upload and pasted text, versioned chunks, recoverable processing, review and edit proposed topics and relationships, Materials, Topics and interactive Knowledge Map views. | Vitest parser fixtures and mocked provider tests including wrong citations, invalid JSON and failed leases. Test private Storage with two users. Upload a small digital PDF, approve one edited topic, open its page citation and try a scanned PDF for the expected error. |
+| 4 · Study and learning evidence. M3. | Saved editable notes, flashcards, quizzes, optional diagnostic, ratings, feedback and completion for free and subject-wide study. Mastery and XP persisted independently. | Vitest scoring, review intervals and XP rules. Integration tests for private answer keys and concurrent replay. Playwright covers reveal/rating, assessment and persistence. Take a quiz twice as distinct attempts, then refresh and inspect recorded results. |
+| 5 · Adaptive calendar and Home. M2–M4. | Deterministic plan preview and apply, daily/weekly limits, multiple subject deadlines, guided tasks, locked/manual moves, early study, adaptive update and reason display. Finish onboarding with a plan or an empty workspace. | Vitest deterministic fixtures and cap boundaries including zero budget, week transitions, conflicting deadlines, locked work, unknown mastery and prerequisite conflicts. Integration tests for concurrent scheduling and stale previews. Playwright runs onboarding through quiz and replanning. Set tight limits across two subjects, preview and apply, then study a future task and inspect updated priorities. |
+| 6 · Profile and release hardening. M5. | Heatmap, streaks, XP, stats, mastery trend and account/preferences UI. Complete demo loop reproducibly. Verify responsive and accessible error states and document release readiness. | Run full automated suite, check timezone and streak boundaries, keyboard and mobile workflows, and production build. Reset the demo, follow the complete story, then verify stats after reload. Vercel staging and production require separate user approval. |
+
+For each implementation milestone run lint, strict type checking, relevant Vitest and Playwright tests, and a production build. Specify actual commands, outcomes and blockers in the milestone report. Use local Supabase or a disposable development project for integration and RLS checks. Use mocks for routine AI provider coverage; live smoke checks need credentials and cost approval. Milestone 0 has no application package to lint, type-check, test or build.
+
+## Assumptions and open decisions
+
+| Item | Current proposal or decision needed |
+| --- | --- |
+| Workspace and GitHub | An independent app is scaffolded at the workspace root. The owner designated the private repository `cyeeezz/studyspace` for version control. |
+| Demo | Use seeded sample content, browser-local progress and reset. Cross-device persistence belongs to accounts. Confirm whether reviewers require a shared or reset-on-open demo. |
+| Availability | Proposed date-based schedules, local Monday-start weeks and hard per-day and per-week caps. Confirm whether hour-of-day windows are needed later. |
+| Schedule defaults | Start with a 14-day horizon and recommend 25-minute sessions. Tune configurable scheduler and scoring settings with sample fixtures and student feedback. |
+| Exams and reminders | Dates optional, subject-wide by default and in-app reminders only. Confirm when reminders should start appearing. |
+| Usage limits | Document bounds are provisional. Decide per-user generation budgets and maximum plan/session history before public release. Verify PDF package compatibility and Vercel runtime limits in M3. |
+| Model | Official documentation supports the candidate described in Architecture. Confirm project access, schema behavior and spend budget before enabling. |
+| Data and accounts | Confirm launch region, retention, account deletion workflow and auth email configuration before public use. |
+| Branding | Working description “Adaptive study workspace.” Studyspace is the temporary wordmark. The design system records the updated palette. |
+
+## Beginner review for Milestone 0
+
+Open Product Specification and confirm the onboarding and five pages match the intended demo. Open Development Plan and review the proposed sequence and open decisions. The original planning review required no manual setup. No accounts, credentials or setup commands are needed to review this milestone.
+
+## Milestone 1 status
+
+The frontend foundation is implemented as an independent workspace with a shared local demo model and all five primary routes plus a setup preview. Live integrations remain scheduled for later milestones. The current demo uses a fixed sample date. Real capacity checks, persistence across devices, multi-exam editing and adaptive planning are upcoming. Milestone 2 requires a separate approval.
+
+Verified on Node.js 24.22.3 with ESLint, strict TypeScript, a Next.js production build, 2 Vitest tests and 7 Playwright tests against the production server. Chromium viewport checks covered 1440 × 900, 1024 × 768 and 390 × 844. Screenshots are in shared/screenshots. The token contrast check covered 11 text/background pairs in each appearance.
+
+### Run and inspect the prototype
+
+From the project root with Node.js 22.13 or later, run `npm ci` followed by `npm run dev`. Open `http://localhost:3000` in your browser. No environment file is needed. Use the five links at the bottom to visit each page and use the graduation-cap icon in the header for setup. Use **Reset demo changes** in Profile to restore the original sample.
+
+For local verification, run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. Install the Playwright browser with `npx playwright install chromium` before running `npm run test:e2e`. If Chromium is already installed, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to its executable path instead.
+
+## Milestone 1.1 · Guided study and knowledge map refinement
+
+The frontend demo uses a coral identity, a layered glass-inspired dock and a focused Home agenda. Guided study stores activity state under stable task IDs. Free study uses subject/topic IDs in a separate namespace. The existing browser-storage key and previously finished tasks are retained. Legacy completions have no reconstructed activity history.
+
+Each required activity completes independently. Notes use explicit review, flashcards record one rating per card per activity, and quizzes store locked checked answers and a separate record for each retry. A valid submitted attempt completes the quiz regardless of score. The session summary gates the finish action, and finalising the scheduled task updates Home, Calendar and the Profile completion count once. The fixed sample date, historical mastery, historical statistics and scheduling recommendations are still illustrative.
+
+Topic graphs store stable IDs, positions and typed relationships per subject. Rename preserves learning resources and scheduled session identity. Removing a topic removes its map relationships and leaves existing scheduled sessions available. The map rejects missing endpoints, self-connections, duplicate relationships and prerequisite cycles. No graph generation or live services are involved.
+
+For manual review, open the first pending Mathematics session from Home. Review the notes, rate three cards, answer and submit three questions, then finish from the summary. From Subjects, open Biology’s Knowledge Map, select a node, move it and try both relationship filters and the list view. Refresh to confirm the browser-local changes. Milestone 2 and GitHub backup await separate approval.
+
+The design reference was Rebound source revision `c41881a5ccf627e180dcdeeeec48b3b58d086cc5`. Its live Streamlit endpoint looped through sign-in redirects during review. No reference-app code or artwork was imported. Review images, including the prior Home capture, are under `shared/milestone-1.1`.
+
+Verification passed on the production build with ESLint, strict TypeScript, 4 Vitest tests and 11 Chromium Playwright tests. All five routes and the setup preview were reviewed at 1440 × 900, 1024 × 768 and 390 × 844. Eleven token contrast pairs in each appearance exceeded 4.5:1.
+
+## Milestone 1.2 · Profile activity calendar
+
+Study Activity now presents Monday-first weeks, month markers and a five-level coral intensity scale. The default is six months, with three-month and one-year views. Arrow keys move by day or week, and Home and End jump to the displayed range boundaries. The calendar scrolls horizontally on smaller screens while its weekday labels remain visible.
+
+The heatmap combines labelled sample history with completed notes, flashcard sets and quizzes projected from saved guided and free-study progress. Each category counts once per session. Quiz retries, individual card flips or ratings, and finishing a scheduled session after its learning activities are complete add no extra heatmap credit. All demo completions use the fixed demo day, even when the task is scheduled on another date. Older sample counts have no per-day XP or activity breakdown. The heatmap accepts dated totals with optional breakdown and XP values for a future persistent source.
+
+For manual review, open Profile, switch between the three ranges and select a day. Complete a learning activity, then return to Profile and refresh to see the saved count. Desktop and mobile review screenshots are under `shared/milestone-1.2`.
+
+Verification passed with ESLint, strict TypeScript, a production build, 6 Vitest tests and 13 Chromium Playwright tests. The focused calendar checks cover month and year boundaries, all ranges, hover and keyboard navigation, mobile tap and scrolling, light and dark appearances, saved completion and duplicate protection.
+
+## Milestone 1.3 · Knowledge map and assessments
+
+The existing React Flow canvas now owns live drag, pan and zoom state. Only completed drags update saved topic positions. Selection and filter changes project stable IDs without remounting the canvas, and expanded mode retains the same viewport. The inspector uses a bounded desktop area so its content does not determine canvas size. Wheel zoom anchors to the cursor, and supported touch browsers can pinch to zoom. Prerequisite arrows and dashed related edges remain distinct.
+
+The quiz model supports eight formats, including multipart questions with separately saved responses and explicit mark totals. Open Study → Free study → Quiz → Configure quiz to select the subject, topics, count, question formats, level and practice or exam mode. The finite seed bank reports shortages and offers the available count. Existing basic quizzes remain available. The Functions guided session provides a predefined mixed-format example. Exam submission locks answers, and answered written work stays pending until a learner records rubric points. Submitted quiz activity and assessment marks remain separate.
+
+The demo stores drafts and assessments in the existing browser-local store, including compatibility for earlier multiple-choice attempts. Exam feedback is hidden in the interface before submission. Secure exam delivery, persistent assessment storage and AI-assisted marking are later milestones.
+
+Production verification passed ESLint, strict TypeScript, 8 Vitest tests and 18 Playwright Chromium tests. Browser checks covered all eight formats, exam answer concealment and locked submissions, resume and retry, guided completion with pending marks, cursor-anchored wheel zoom, touch pinch emulation, live edge movement before drag persistence and viewport retention. Review captures are under `shared/milestone-1.3`.
+
+## Milestone 1.4 · Verification and backup preparation
+
+The owner accepted the frontend through Milestone 1.3. Milestone 1.4 verifies the accepted source and prepares the first backup to the private `cyeeezz/studyspace` repository. Repository access, remote history and approval must be checked before creating a commit or pushing. The backup covers the application, docs, tests, lockfile and configuration. Browser-local demo progress, generated output, credentials and Cloud workspace files stay outside the backup.
+
+ESLint, strict TypeScript, 8 Vitest tests, 18 Playwright Chromium tests against the production server, and the Next.js production build passed. The verification covered the map, eight quiz formats, guided study and the Profile heatmap. The Cloud workspace root had no usable Git metadata. A read-only HTTPS repository check returned 403, and the connected GitHub repository search did not list the private target. The source ZIP is available as a fallback. The first commit and remote history check remain pending repository access and owner approval.

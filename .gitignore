@@ -1,0 +1,27 @@
+node_modules/
+.next/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+next-env.d.ts
+.env*
+!.env.example
+attachments/
+library-files/
+scratch/
+shared/
+
+# Cloud workspace and local deployment metadata
+/.agents/
+/.aws/
+/.codex/
+/.vercel/
+
+# Local credentials and generated logs
+/.npmrc
+/.netrc
+/.git-credentials
+*.pem
+*.key
+*.log

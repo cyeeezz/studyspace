@@ -1,0 +1,56 @@
+# Architecture
+
+## Application boundaries
+
+Use one Next.js App Router application on Vercel with strict TypeScript. Server Components read authenticated workspace data using Supabase SSR cookie sessions. Client Components handle interactions such as calendar navigation, React Flow graphs, charts, quizzes and card reveals. Use Server Actions for ordinary forms and Route Handlers for uploads, auth callbacks and bounded AI processing. Validate data with Zod, verify session and ownership for each mutation, and use PostgreSQL RPC transactions for operations that affect multiple records. Use the Node runtime for PDF parsing and Fireworks calls. Keep user content and generated output out of shared caches and logs. GitHub is the intended source remote.
+
+Keep pure scheduling, scoring and review rules in domain modules that accept a date and versioned configuration. Build a demo adapter over seeded fixtures and browser-local storage. Run identical pure rules in demo and account mode. Demo actions do not call Fireworks or touch private account storage. The production examination client receives prompt data without answer keys until final submission. Derive identity from the session and keep scoring keys server-accessible through restricted database functions.
+
+## Upload and generation
+
+Create a pending document before accepting PDF bytes in a private bucket at a user/document path. Validate ownership, type, size and page/text limits. Prefer direct authenticated upload to avoid Vercel request body limits, then verify the stored object before parsing. Starting limits are 10 MiB, 80 pages and 120,000 extracted characters per document, subject to Vercel runtime tests. Pasted text uses the same document/chunk pipeline without a storage object. Reject image-only PDFs with a paste-text alternative. Preserve one-based page numbers, document IDs and stable chunk ordinals. Treat uploaded material as data in prompts and allow no model tool actions. Explain that excerpts are sent to Fireworks before analysis.
+
+Use separate functions and Zod schemas for document analysis, topic proposals, summaries and compiled notes, edge suggestions, diagnostics, flashcards, quizzes and answer explanations. Scope each input to selected chunks; verify cited IDs against the exact allowed input and derive page numbers server-side. Validate answer indexes, edge endpoints, graph cycles, length and count limits before saving. Use editable drafts and explicit acceptance for topic and relationship suggestions. Preserve approved records and user edits when generating again. Record model, prompt/schema versions and generation status. Save reusable output and keep page loads read-only. Treat AI content as text or sanitized Markdown.
+
+Use persisted generation runs keyed by owner, input hash, operation and version. Claim work with a lease, checkpoint bounded chunks, and resume through a user-initiated processing route if a request times out. Apply concurrency and usage limits. Retry transient failures with a small bounded budget, and offer a visible retry for unresolved failures. An explicit regeneration starts a new run. Never expose provider credentials or raw provider errors.
+
+### Fireworks model verification
+
+The official text guide demonstrates OpenAI-compatible chat completions and JSON Schema output using `accounts/fireworks/models/glm-5p3-flash`. Use it as the candidate, with `https://api.fireworks.ai/inference/v1` as the SDK base URL. Read the schema constraints and use compatible schemas with independent Zod validation. Keep `FIREWORKS_MODEL` configurable and blank in the example. Verify the model is available to the configured project and run one approved structured-output smoke request with synthetic text before treating it as enabled. The candidate remains provisional. Project access, latency, cost and live inference remain unverified. Keep the integration server-only and keep provider details out of the student interface. [Text models](https://docs.fireworks.ai/guides/querying-text-models.md) · [Structured outputs](https://docs.fireworks.ai/structured-responses/structured-response-formatting.md) · [List Models](https://docs.fireworks.ai/api-reference/list-models.md)
+
+## Deterministic planning
+
+Build a rolling 14-day preview across all subjects. For each topic, sum these proposed weights multiplied by signals clamped to 0–1. These values are configurable heuristics.
+
+| Signal | Weight | Starting definition |
+| --- | ---: | --- |
+| Mastery gap | .35 | 1 − mastery; use .60 for unknown and label the reason “Not assessed” |
+| Exam urgency | .25 | max(0, 1 − days until nearest relevant upcoming exam / 30); zero without an exam |
+| Difficulty | .10 | Difficulty on a 1–5 scale mapped to 0–1; default 3 |
+| Prerequisite importance | .10 | Number of active dependent topics divided by 3 |
+| Overdue revision | .10 | Days since earliest outstanding due revision divided by 7; zero if none overdue |
+| Flashcards due | .10 | Due cards divided by 10 |
+
+Use subject-wide exams by default, with optional explicit topic scope. Rank candidates deterministically by score, earliest relevant exam and stable topic ID. If a chosen topic has a weak or unassessed prerequisite, offer the prerequisite first when there is a viable slot; surface a dependency conflict otherwise. Schedule up to one new block per topic per run, using the chosen session length. Aim to place work before its exam when possible and list capacity, deadline or dependency conflicts in the preview. Derive readable reasons from the largest contributions and preserve the score and weights version used.
+
+Use local calendar dates in the learner’s IANA timezone and Monday-start weeks. Each insertion must fit both the day’s configured minutes and the remaining weekly minutes across all subjects. Zero minutes closes a day. Reserve past completed and manually locked allocations in their applicable day and week. Mark overdue work explicitly; replanning can replace or move unlocked pending work, preserving history. If the user lowers a cap below completed or locked allocations, keep those allocations, block additional work in those buckets and report the conflict. Moving or studying a future task early checks the target budgets and releases the old slot in the same transaction; explicit confirmation is required. Unscheduled free study records learning effort without adding a calendar allocation.
+
+Preview is read-only. Apply only against the input revision used to produce it; a stale preview prompts refresh. Serialize cap-changing writes per owner and recheck caps inside transactions. Following completion, refresh the unlocked future schedule using current evidence and show changes on Home. Keep the current day’s tasks stable except for user actions.
+
+## Learning evidence
+
+Score submitted objective answers against the saved question versions. First assessed mastery equals topic accuracy for that attempt. Subsequent attempts apply `0.70 × old + 0.30 × new accuracy` per represented topic. Store attempt accuracy and before/after mastery; expose these weights as versioned configuration. Update mastery, evidence, activity and planning input revision in one transaction. Repeat submissions with the same attempt ID are idempotent.
+
+For a card with previous interval I days, start with I = 1. Again sets the due time to 10 minutes from review. Hard uses max(1, round(1.2 × I)) days; Good uses max(2, round(2 × I)); Easy uses max(4, round(3 × I)). Again resets I to 1. Update review state and record the rating atomically. Keep mastery unchanged.
+
+Initial XP rules award 15 for a first completion of a graded attempt, 2 per distinct card rated per local day, and 10 per explicit completed study session. Only completion of an actual activity earns XP; the session award requires at least one recorded task-linked activity, including explicit completion of a reading objective. Unique event keys prevent retry awards. Record actual study time from explicit active-session intervals, validating bounded elapsed time server-side and counting it once. Compute streaks and heatmap from qualifying activity by stored local day. Current streak can carry over through yesterday until today ends. Graph mastery from recorded changes and disclose assessed coverage.
+
+## Frontend foundation
+
+Milestone 1 uses an isolated local demo adapter with a fixed sample date. App Router pages read a shared typed fixture model through a browser-local store. The frontend makes no auth, database, document processing or inference calls. Rebound is an internal reference only. The application uses independent code and assets.
+
+### Assessment formats and marking
+
+A question has a stable ID, a version, topic and subject references, difficulty, source associations, explanation and a discriminated type payload. The supported formats are multiple choice, multiple select, true/false, fill in the blank, short answer, long answer, structured multipart and numerical. A structured item owns ordered leaf questions with separate IDs and sums their marks. A quiz attempt pins its ordered question versions and mode. Store drafts by leaf ID so navigating and resuming preserve multipart responses. Future server responses in exam mode must omit keys, explanations and rubrics until final submission. The browser-local demo hides this material in the UI but ships its sample key with the app.
+
+Mark objective answers with explicit keys. Multiple select requires an exact option set. Blank matching trims surrounding whitespace and uses case folding only where specified. Numerical responses use finite decimal/scientific values, allow-listed unit factors and an absolute tolerance in canonical units. Mathematical notation in the client is literal text. Written responses use explicit rubric point selection in the demo. Preserve objective, self-assessed, and pending marks separately. Pending written marks are excluded from a final overall score until assessed. Submission credits the learning activity independently of marks. Later assisted marking should write separately attributed, reviewable rubric evidence through a server-side adapter.

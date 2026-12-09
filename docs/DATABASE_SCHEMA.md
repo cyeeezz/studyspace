@@ -1,0 +1,33 @@
+# Supabase data model
+
+This is the proposed schema. All IDs are UUIDs unless stated otherwise. Use UTC timestamptz for event timestamps, date for calendar allocations and exams, and an IANA timezone for display and deriving event dates. Every private table carries owner_id bound to auth.users(id), including child tables. Use composite foreign keys with owner_id and subject_id where applicable to prevent cross-tenant and cross-subject references.
+
+| Relation | Fields and invariants |
+| --- | --- |
+| profiles | owner_id PK, display_name, timezone, onboarding_step, planning_revision. |
+| study_preferences | owner_id PK, seven weekday minute limits, weekly limit, preferred session length. Validate nonnegative caps and a positive bounded session length. |
+| subjects | id, owner_id, name, colour, created_at, archived_at. |
+| exams / exam_topics | Subject, title, date, optional reminder date. Optional join to covered topics; no rows means subject-wide. |
+| documents | Subject, source kind (PDF or pasted), original name, storage path nullable, size/hash, processing status, page count, deleted_at. Path unique for PDFs. |
+| document_chunks | Document, page nullable, ordinal, text, text hash. Unique document/ordinal and page positive when present. |
+| topics | Subject, optional parent topic, title, summary, objectives, difficulty, origin, current revision. Parent links stay in subject and must be acyclic. |
+| topic_edges | Subject, from/to topic, directed prerequisite or related kind, origin. Unique by kind and endpoints, canonical order for undirected edges, reject self edges and prerequisite cycles. |
+| generation_runs / topic_proposals | Operation, source hash, version, model, status, lease, attempt count and safe error code. Persist versioned proposals for topics and edges with pending/accepted/rejected states and resolving topic IDs. Unique active request identity. |
+| resources / resource_versions | Subject, topic optional for subject-wide sets, kind (notes, cards, quiz, diagnostic), current version. Immutable version records include generation ID optional, origin, title, body and version. |
+| flashcards / questions | Resource version and topic, card prompt/answer or question type, prompt, difficulty, position and maximum marks. Structured parents reference ordered leaf questions through parent_question_id. Public typed payload covers choices, blanks and unit labels. Keep keys, model answers, accepted alternatives, conversion factors, tolerances, explanations and rubric versions in restricted question_keys. Link source chunks using resource citations. |
+| resource_citations | Resource version with optional specific card or question target, document and chunk ID, with foreign keys enforcing chunk-document match. Page derived from chunk. Allow tombstoning after source removal. |
+| quiz_attempts / quiz_attempt_items / quiz_answers | Attempt records mode, optional session, cursor, start/submission timestamps and ordered immutable question versions in attempt_items. Each answer uses a typed response for a leaf question and is unique per attempt/leaf. Lock submitted responses, preserving separately attributed and versioned rubric assessments. Track objective, self-assessed and pending maxima separately. |
+| topic_mastery / mastery_events | One current row per assessed topic. Immutable events include topic, attempt, evidence count, accuracy, old/new scores and algorithm version. Unique attempt/topic, scores between zero and one. |
+| card_review_state / card_reviews | Current due time and interval per versioned card, append-only rating events with a unique request ID, before/after state and optional session. |
+| plan_revisions / study_sessions | Applied revision includes input revision, config version and timestamp. Session includes topic, local date, duration, completion timestamp, lock flag, score and reasons snapshot, optional superseded marker. Pending and completed stored; overdue derived from local date. Moves preserve stable session IDs and record old/new dates. |
+| activity_events / study_intervals | Kind, domain event ID, local event date, UTC timestamp, XP delta, optional study session. Uniqueness on award kind/domain key and card/local day where applicable. Intervals record explicit start/end, server-bounded credited minutes and an idempotency key. |
+
+Keep revisions immutable so edits cannot change past scores. Edited content creates a new version; an edited card starts with fresh review state unless the student keeps the original card version. Index owner plus calendar date/status, owner plus actual event day, due timestamp, subject and document/ordinal. Add indexes for composite foreign keys. Join history to archived topics where appropriate. Exact enums, SQL constraints and JSON shapes are implementation work.
+
+## Access and consistency
+
+Enable RLS on all private tables and test with the anon key and distinct user sessions. Own-row policies compare owner_id with auth.uid() using USING and WITH CHECK; grant direct writes only for safe CRUD. Deny direct writes to mastery, scoring, activity, plans and other derived records. RPCs verify ownership from auth.uid(), restrict EXECUTE, use a fixed search path and explicit object names where elevated privileges are needed. Revoke client access to answer keys, generation leases and internal errors. A scoring RPC exposes feedback only for submitted owned attempts. Test malicious cross-subject resource and edge IDs, duplicate submissions and concurrent budget writes.
+
+Create a private PDF bucket with MIME and size limits. Object keys use owner UUID/document UUID/original.pdf, with policies checking bucket, path ownership and the registered document (including valid state for the operation). Block overwrites. Use authenticated reads or short-lived signed URLs after an ownership check. Test cross-user list, read, insert, replacement and delete plus unauthenticated access. Keep storage deletion retryable since database and object changes are separate. Mark records deleting to prevent new processing, remove objects, then purge extracted text and tombstone retained citations. Warn that retained compiled resources may still contain excerpts. Subject deletion removes active content and stored material, and history uses archived identifiers where needed. Account deletion and exact history retention require a product decision before release.
+
+Milestone 1 does not provision a database or apply this schema. The local demo model uses sample identifiers and placeholder progress. It is separate from future production tables and is never migrated into an account automatically.
