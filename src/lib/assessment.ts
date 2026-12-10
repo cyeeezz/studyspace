@@ -5,7 +5,7 @@ export const questionTypes = {
 
 export type QuestionType = keyof typeof questionTypes;
 export type Difficulty = 'Easy' | 'Medium' | 'Hard';
-export type QuizMode = 'Practice' | 'Exam';
+export type QuizMode = 'Practice' | 'Exam' | 'Diagnostic';
 type Base = { id: string; prompt: string; difficulty: Difficulty; explanation: string };
 export type Option = { id: string; label: string };
 export type RubricPoint = { id: string; label: string; marks: number };

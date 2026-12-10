@@ -1,4 +1,5 @@
-import { lessons, type Subject } from './demo';
+import type { Subject } from './demo';
+import { learningResource } from './resources';
 
 export type Topic = {
   id: string;
@@ -15,6 +16,10 @@ export type RelationKind = 'prerequisite' | 'related';
 export type Relationship = { id: string; source: string; target: string; kind: RelationKind };
 export type SubjectGraph = { topics: Topic[]; edges: Relationship[] };
 const concepts: Record<string, string[]> = {
+  'Forces and motion': ['Net force', 'Acceleration', 'Newton’s second law'],
+  'Work and energy': ['Work', 'Kinetic energy', 'Force direction'],
+  'Linear search': ['Traversal', 'Zero-based indexing', 'O(n)'],
+  'Binary search': ['Sorted lists', 'Search bounds', 'O(log n)'],
   'Cell structure': ['Nucleus', 'Ribosomes', 'Mitochondria'],
   'Cell membranes': ['Phospholipid bilayer', 'Transport proteins'],
   'Photosynthesis': ['Chlorophyll', 'Light energy', 'Sugars'],
@@ -28,8 +33,8 @@ const concepts: Record<string, string[]> = {
 
 export function seedGraph(subject: Subject): SubjectGraph {
   const topics = subject.topics.map((title, index): Topic => ({
-    id: `${subject.id}-${index + 1}`, title, lessonKey: title,
-    summary: lessons[title]?.objective ?? 'No sample summary yet.',
+    id: `${subject.id}-${index + 1}`, title,
+    summary: learningResource(subject.id, `${subject.id}-${index + 1}`)?.objective ?? 'No sample summary yet.',
     subtopics: concepts[title] ?? [], mastery: subject.mastery === null ? null : Math.max(0, subject.mastery - index * 8),
     priority: index === 0 ? 'Medium' : index === 1 ? 'High' : 'Low', minutes: [20, 25, 15][index % 3],
     position: { x: index % 2 * 252, y: Math.floor(index / 2) * 117 + (index % 2) * 35 },

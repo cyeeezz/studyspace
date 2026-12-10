@@ -1,35 +1,34 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Check, ChevronLeft, ChevronRight, SlidersHorizontal } from 'lucide-react';
 import { answersReady, assess, maxMarks, parts, questionTypes, summariseQuiz, type Difficulty, type QuestionType, type QuizMode, type QuizQuestion } from '@/lib/assessment';
-import { initial, type Demo, type Subject } from '@/lib/demo';
+import { initial, type Demo } from '@/lib/demo';
 import { seedGraph } from '@/lib/graph';
-import { blankAttempt, type Attempt, type SessionProgress } from '@/lib/learning';
-import { defaultQuiz, quizBank, withLegacyResponses } from '@/lib/quiz-bank';
+import { applyProgress, blankAttempt, type Attempt, type SessionProgress } from '@/lib/learning';
+import { attemptQuestions, demoQuestionBank as bank, withLegacyResponses } from '@/lib/quiz-bank';
+import { learningResource, type LearningResource } from '@/lib/resources';
 import { QuestionFeedback, QuestionFields } from './quiz-question';
 import { useDemo } from './provider';
 import { Dialog, State } from './ui';
 
 const initialTopics = initial.subjects.flatMap(subject => seedGraph(subject).topics.map(topic => ({ subjectId: subject.id, ...topic })));
-const bank = initialTopics.flatMap(topic => topic.lessonKey ? quizBank(topic.lessonKey, topic.subjectId, topic.id) : []);
-const bankById = new Map(bank.map(question => [question.id, question]));
 const types = Object.keys(questionTypes) as QuestionType[];
-
-export function attemptQuestions(attempt: Attempt, lessonKey: string, subjectId: string, topicId: string) {
-  return attempt.questionIds ? attempt.questionIds.flatMap(id => bankById.get(id) ?? []) : defaultQuiz(lessonKey, subjectId, topicId);
-}
 
 type Save = (change: (progress: SessionProgress) => SessionProgress) => void;
 
-export function StudyQuiz({ lessonKey, subject, topicId, progress, save, guidedPreset }: {
-  lessonKey: string; subject: Subject; topicId: string; progress: SessionProgress; save: Save; guidedPreset?: 'mixed' | 'standard';
+export function StudyQuiz({ resource, progress, save, guidedPreset }: {
+  resource: LearningResource; progress: SessionProgress; save: Save; guidedPreset?: 'mixed' | 'standard';
 }) {
+  const router = useRouter();
+  const { state, update } = useDemo();
+  const { subjectId, topicId } = resource;
   const raw = progress.attempts.find(attempt => attempt.id === progress.activeQuizAttempt) ?? progress.attempts.at(-1) ?? blankAttempt;
   const preset = guidedPreset === 'mixed' && !raw.questionIds && !Object.keys(raw.answers).length && !raw.responses && !raw.submitted
-    ? bank.filter(question => question.topicId === topicId).slice(0, 3).map(question => question.id) : undefined;
+    ? bank.filter(question => question.subjectId === subjectId && question.topicId === topicId).slice(0, 3).map(question => question.id) : undefined;
   const attempt = withLegacyResponses(preset?.length ? { ...raw, questionIds: preset } : raw);
-  const questions = attemptQuestions(attempt, lessonKey, subject.id, topicId);
+  const questions = attemptQuestions(attempt, resource);
   const [configuring, setConfiguring] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [incorrectOnly, setIncorrectOnly] = useState(false);
@@ -54,13 +53,20 @@ export function StudyQuiz({ lessonKey, subject, topicId, progress, save, guidedP
     });
   }
 
-  function newAttempt(questionIds?: string[], nextMode: QuizMode = mode) {
-    save(previous => {
-      const id = Math.max(0, ...previous.attempts.map(item => item.id)) + 1;
-      const pristine = previous.attempts.length === 1 && !raw.submitted && !Object.keys(raw.answers).length && !Object.keys(raw.responses ?? {}).length;
-      const next: Attempt = { id: pristine ? raw.id : id, answers: {}, responses: {}, submitted: false, questionIds, mode: nextMode };
-      return { ...previous, activeQuizAttempt: next.id, started: { ...previous.started, Quiz: true }, attempts: pristine ? [next] : [...previous.attempts, next] };
-    });
+  function newAttempt(questionIds?: string[], nextMode: QuizMode = mode, destination?: { subjectId: string; topicId: string }) {
+    function append(previous: SessionProgress): SessionProgress {
+      const first = previous.attempts[0];
+      const pristine = previous.attempts.length === 1 && !first.submitted && !Object.keys(first.answers).length && !Object.keys(first.responses ?? {}).length;
+      const id = pristine ? first.id : Math.max(0, ...previous.attempts.map(item => item.id)) + 1;
+      const next: Attempt = { id, answers: {}, responses: {}, submitted: false, questionIds, mode: nextMode };
+      return { ...previous, activeQuizAttempt: id, started: { ...previous.started, Quiz: true }, attempts: pristine ? [next] : [...previous.attempts, next] };
+    }
+    if (destination && (destination.subjectId !== subjectId || destination.topicId !== topicId)) {
+      update(data => applyProgress(data, `free:${destination.subjectId}:${destination.topicId}`, append));
+      router.push(`/study?subject=${destination.subjectId}&topic=${destination.topicId}&activity=quiz`);
+    } else {
+      save(append);
+    }
     setIncorrectOnly(false);
     setConfiguring(false);
   }
@@ -78,11 +84,10 @@ export function StudyQuiz({ lessonKey, subject, topicId, progress, save, guidedP
   const answeredCount = questions.filter(answered).length;
   const total = summariseQuiz(questions, attempt);
   const allSingleChoice = questions.every(item => item.type === 'multiple-choice' && maxMarks(item) === 1);
-  const { state } = useDemo();
   const topicName = (topicId: string) => Object.values(state.graphs).flatMap(graph => graph.topics).find(topic => topic.id === topicId)?.title ??
     initialTopics.find(topic => topic.id === topicId)?.title ?? 'Topic';
   return <div className="stack activity-content">
-    <div className="row spread wrap"><h3>{attempt.submitted ? 'Quiz results' : mode === 'Exam' ? 'Exam quiz' : 'Practice quiz'}</h3>
+    <div className="row spread wrap"><h3>{attempt.submitted ? 'Quiz results' : mode === 'Exam' ? 'Exam quiz' : mode === 'Diagnostic' ? 'Sample diagnostic' : 'Practice quiz'}</h3>
       {!guidedPreset && <button className="button small" onClick={() => setConfiguring(true)}><SlidersHorizontal size={16} /> Configure quiz</button>}
     </div>
     {progress.attempts.length > 1 && <label className="quiz-attempt">Saved attempts<select value={attempt.id} onChange={event => {
@@ -115,22 +120,22 @@ export function StudyQuiz({ lessonKey, subject, topicId, progress, save, guidedP
     </> : <>
       <div className="row spread wrap"><span className="quiet">Question {index + 1} of {questions.length} · Attempt {attempt.id}</span>{mode === 'Exam' && <span className="quiet">{answeredCount} answered · {questions.length - answeredCount} unanswered</span>}</div>
       {mode === 'Exam' && <div className="row wrap" aria-label="Exam questions">{questions.map((item, position) => <button key={item.id} className="button small quiz-jump" aria-current={position === index ? 'step' : undefined} aria-label={`Question ${position + 1}, ${answered(item) ? 'answered' : 'unanswered'}`} onClick={() => change(current => ({ ...current, cursor: item.id }))}>{position + 1}{answered(item) && <Check size={12} />}</button>)}</div>}
-      <QuestionFields question={question} attempt={attempt} disabled={mode === 'Practice' && checked} onChange={(id, value) => change(current =>
+      <QuestionFields question={question} attempt={attempt} disabled={mode !== 'Exam' && checked} onChange={(id, value) => change(current =>
         current.checkedQuestions?.[question.id] ? current : { ...current, cursor: question.id, responses: { ...current.responses, [id]: value } })} />
-      {mode === 'Practice' && (checked
+      {mode !== 'Exam' && (checked
         ? <QuestionFeedback question={question} attempt={attempt} onAssess={record} />
         : <button className="button primary" disabled={!answered(question)} onClick={() => change(current => ({ ...current, cursor: question.id, checkedQuestions: { ...current.checkedQuestions, [question.id]: true } }))}>Check answer</button>)}
       <div className="row wrap"><button className="button small" disabled={index === 0} onClick={() => change(current => ({ ...current, cursor: questions[index - 1].id }))}><ChevronLeft size={16} /> Previous question</button>
-        {index < questions.length - 1 && <button className="button small" disabled={mode === 'Practice' && !checked} onClick={() => change(current => ({ ...current, cursor: questions[index + 1].id }))}>Next question <ChevronRight size={16} /></button>}
+        {index < questions.length - 1 && <button className="button small" disabled={mode !== 'Exam' && !checked} onClick={() => change(current => ({ ...current, cursor: questions[index + 1].id }))}>Next question <ChevronRight size={16} /></button>}
         {readyToSubmit && <button className="button primary" onClick={() => mode === 'Exam' && answeredCount < questions.length ? setConfirming(true) : submit()}>Submit quiz <Check size={17} /></button>}
       </div>
     </>}
-    {configuring && <QuizConfiguration demo={state} subjectId={subject.id} topicId={topicId} onClose={() => setConfiguring(false)} onStart={newAttempt} />}
+    {configuring && <QuizConfiguration demo={state} subjectId={subjectId} topicId={topicId} onClose={() => setConfiguring(false)} onStart={newAttempt} />}
     {confirming && <Dialog title="Submit unfinished exam?" onClose={() => setConfirming(false)}><div className="stack page-gap"><p>{questions.length - answeredCount} unanswered {questions.length - answeredCount === 1 ? 'question remains' : 'questions remain'}. Submitting locks this attempt.</p><div className="row wrap"><button className="button" onClick={() => setConfirming(false)}>Keep working</button><button className="button primary" onClick={submit}>Submit exam</button></div></div></Dialog>}
   </div>;
 }
 
-function QuizConfiguration({ demo, subjectId, topicId, onClose, onStart }: { demo: Demo; subjectId: string; topicId: string; onClose: () => void; onStart: (ids: string[], mode: QuizMode) => void }) {
+function QuizConfiguration({ demo, subjectId, topicId, onClose, onStart }: { demo: Demo; subjectId: string; topicId: string; onClose: () => void; onStart: (ids: string[], mode: QuizMode, destination: { subjectId: string; topicId: string }) => void }) {
   const [subject, setSubject] = useState(subjectId);
   const [topicIds, setTopicIds] = useState([topicId]);
   const [included, setIncluded] = useState(types);
@@ -138,7 +143,7 @@ function QuizConfiguration({ demo, subjectId, topicId, onClose, onStart }: { dem
   const [mode, setMode] = useState<QuizMode>('Practice');
   const [count, setCount] = useState(5);
   const selectedSubject = demo.subjects.find(item => item.id === subject);
-  const topics = useMemo(() => selectedSubject ? (demo.graphs[subject] ?? seedGraph(selectedSubject)).topics.filter(topic => topic.lessonKey) : [], [demo.graphs, selectedSubject, subject]);
+  const topics = useMemo(() => selectedSubject ? (demo.graphs[subject] ?? seedGraph(selectedSubject)).topics.filter(topic => learningResource(subject, topic.id)) : [], [demo.graphs, selectedSubject, subject]);
   const selectedTopics = new Set(topics.filter(topic => topicIds.includes(topic.id)).map(topic => topic.id));
   const matches = bank.filter(question => question.subjectId === subject && selectedTopics.has(question.topicId) && included.includes(question.type) && (difficulty === 'Mixed' || question.difficulty === difficulty));
   const ordered: QuizQuestion[] = [];
@@ -149,20 +154,23 @@ function QuizConfiguration({ demo, subjectId, topicId, onClose, onStart }: { dem
   const quantity = Math.min(count, matches.length);
   function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (quantity > 0) onStart(ordered.slice(0, quantity).map(question => question.id), mode);
+    if (!quantity) return;
+    const chosen = ordered.slice(0, quantity);
+    const anchor = chosen.find(question => question.topicId === topicId) ?? chosen[0];
+    onStart(chosen.map(question => question.id), mode, { subjectId: subject, topicId: anchor.topicId });
   }
   return <Dialog title="Configure quiz" onClose={onClose}><form className="stack page-gap quiz-config" onSubmit={start}>
     <label>Quiz subject<select value={subject} onChange={event => {
       const id = event.target.value;
       const next = demo.subjects.find(item => item.id === id);
       setSubject(id);
-      setTopicIds(next ? (demo.graphs[id] ?? seedGraph(next)).topics.filter(topic => topic.lessonKey).slice(0, 1).map(topic => topic.id) : []);
+      setTopicIds(next ? (demo.graphs[id] ?? seedGraph(next)).topics.filter(topic => learningResource(id, topic.id)).slice(0, 1).map(topic => topic.id) : []);
     }}>{demo.subjects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
     <fieldset><legend>Topics</legend><div className="quiz-checks">{topics.map(topic => <label key={topic.id}><input type="checkbox" checked={topicIds.includes(topic.id)} onChange={event => setTopicIds(previous => event.target.checked ? [...previous, topic.id] : previous.filter(id => id !== topic.id))} />{topic.title}</label>)}</div>{!topics.length && <p>No seeded questions for this subject.</p>}</fieldset>
     <fieldset><legend>Question types</legend><div className="quiz-checks">{types.map(type => <label key={type}><input type="checkbox" checked={included.includes(type)} onChange={event => setIncluded(previous => event.target.checked ? [...previous, type] : previous.filter(item => item !== type))} />{questionTypes[type]}</label>)}</div></fieldset>
     <div className="quiz-config-grid"><label>Number of questions<input type="number" min={1} max={30} required value={count || ''} onChange={event => setCount(Number(event.target.value))} /></label>
       <label>Difficulty<select value={difficulty} onChange={event => setDifficulty(event.target.value as typeof difficulty)}>{['Mixed', 'Easy', 'Medium', 'Hard'].map(item => <option key={item}>{item}</option>)}</select></label></div>
-    <label>Quiz mode<select value={mode} onChange={event => setMode(event.target.value as QuizMode)}><option>Practice</option><option>Exam</option></select></label>
+    <label>Quiz mode<select value={mode} onChange={event => setMode(event.target.value as QuizMode)}><option>Practice</option><option>Exam</option><option>Diagnostic</option></select></label>
     <p role="status">{matches.length} matching seeded {matches.length === 1 ? 'question' : 'questions'}.{count > matches.length ? ' The seed bank cannot fill the requested count.' : ''}</p>
     <button className="button primary" type="submit" disabled={quantity < 1}>Start {quantity} {quantity === 1 ? 'question' : 'questions'}</button>
   </form></Dialog>;

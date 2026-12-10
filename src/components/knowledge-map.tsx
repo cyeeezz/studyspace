@@ -5,6 +5,7 @@ import { ArrowRight, GitBranch, Maximize, Minimize, Minus, Plus, RotateCcw, Sear
 import { Background, MarkerType, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type Node } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { relationshipError, seedGraph, type Relationship, type SubjectGraph } from '@/lib/graph';
+import { learningResource } from '@/lib/resources';
 import type { Subject } from '@/lib/demo';
 import { useDemo } from './provider';
 import { Dialog, Segmented, State } from './ui';
@@ -115,7 +116,7 @@ function GraphView({ subject }: { subject: Subject }) {
           const current = data.graphs[subject.id] ?? seedGraph(subject);
           return { ...data, graphs: { ...data.graphs, [subject.id]: { ...current, topics: current.topics.map(item => item.id === topic.id ? { ...item, title } : item) } },
             tasks: data.tasks.map(task => task.subject === subject.id && (task.topicId ? task.topicId === topic.id : task.title === topic.title)
-              ? { ...task, title, topicId: topic.id, lessonKey: task.lessonKey ?? topic.lessonKey ?? topic.title } : task) };
+              ? { ...task, title, topicId: topic.id, lessonKey: task.lessonKey ?? topic.title } : task) };
         });
       } else {
         const id = crypto.randomUUID();
@@ -174,7 +175,7 @@ function GraphView({ subject }: { subject: Subject }) {
       <dl className="topic-metrics"><div><dt>Mastery</dt><dd>{topic.mastery === null ? 'Not assessed' : `${topic.mastery}%`}</dd></div><div><dt>Revision priority</dt><dd>{topic.priority}</dd></div><div><dt>Study time</dt><dd>{topic.minutes ? `${topic.minutes} min` : 'Unknown'}</dd></div></dl>
       <div><h3>Subtopics</h3><p>{topic.subtopics.join(' · ') || 'None recorded'}</p></div>
       <div><h3>Prerequisites</h3><p>{neighbours(false)}</p></div><div><h3>Dependents</h3><p>{neighbours(true)}</p></div><div><h3>Related concepts</h3><p>{incident.filter(edge => edge.kind === 'related').map(edge => titleOf(edge.source === selected ? edge.target : edge.source)).join(', ') || 'None'}</p></div>
-      {topic.lessonKey ? <div className="row wrap" aria-label="Open study resources">{['Notes', 'Flashcards', 'Quiz'].map(activity => <Link key={activity} className="button small" href={`/study?subject=${subject.id}&topic=${topic.id}&activity=${activity.toLowerCase()}`}>{activity}</Link>)}</div> : <p className="quiet">Study resources are unavailable for this topic.</p>}
+      {learningResource(subject.id, topic.id) ? <div className="row wrap" aria-label="Open study resources">{['Notes', 'Flashcards', 'Quiz'].map(activity => <Link key={activity} className="button small" href={`/study?subject=${subject.id}&topic=${topic.id}&activity=${activity.toLowerCase()}`}>{activity}</Link>)}</div> : <p className="quiet">No sample resources for this topic. Document processing and AI-generated resources are planned for a later milestone.</p>}
       <div className="row wrap"><button className="button small" onClick={() => edit('rename')}>Rename topic</button><button className="button small danger" onClick={() => edit('remove')}>Remove topic</button></div>
       {incident.length > 0 && <div className="stack relation-list"><h3>Relationships</h3>{incident.map(edge => <div key={edge.id} className="relation-row"><small>{titleOf(edge.source)} {edge.kind === 'prerequisite' ? '→' : '–'} {titleOf(edge.target)}</small><button className="text-link" onClick={() => saveGraph(current => ({ ...current, edges: current.edges.filter(item => item.id !== edge.id) }))} aria-label={`Remove relationship between ${titleOf(edge.source)} and ${titleOf(edge.target)}`}>Remove</button></div>)}</div>}
     </>}

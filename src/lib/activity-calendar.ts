@@ -1,6 +1,6 @@
-import { addDays, calendarDays, dateKey, demoDay, format, fromKey, initial, profileSample, type Demo } from './demo';
-import { seedGraph } from './graph';
-import { activities, activityComplete, getQuestions, type Activity } from './learning';
+import { addDays, calendarDays, dateKey, demoDay, format, fromKey, profileSample, type Demo } from './demo';
+import { learningResource, taskResource } from './resources';
+import { activities, activityComplete, type Activity } from './learning';
 
 export type ActivityRange = 3 | 6 | 12;
 export type DayActivity = { total: number; sample: number; breakdown?: Partial<Record<Activity, number>>; xp?: number };
@@ -47,8 +47,6 @@ for (let day = fromKey(sampleStart), index = 0, recent = 0; dateKey(day) <= demo
   if (total) historical.set(key, { total, sample: total });
 }
 
-const seededTopics = new Map<string, string | undefined>(initial.subjects.flatMap(subject => seedGraph(subject).topics.map(topic => [`free:${subject.id}:${topic.id}`, topic.lessonKey] as const)));
-
 export function demoActivityByDate({ progress, tasks }: Pick<Demo, 'progress' | 'tasks'>): ReadonlyMap<string, DayActivity> {
   const result = new Map(historical);
   const sample = result.get(demoDay)?.sample ?? 0;
@@ -56,11 +54,10 @@ export function demoActivityByDate({ progress, tasks }: Pick<Demo, 'progress' | 
   let completed = 0;
   for (const [key, entry] of Object.entries(progress)) {
     const task = tasks.find(task => task.id === key);
-    const lessonKey = task ? task.lessonKey ?? task.title : seededTopics.get(key);
-    if (!lessonKey) continue;
-    const questions = getQuestions(lessonKey);
+    const [scope, subjectId, topicId] = key.split(':');
+    const resource = task ? taskResource(task) : scope === 'free' ? learningResource(subjectId, topicId) : undefined;
     for (const activity of activities) {
-      if (!activityComplete(entry, activity, questions)) continue;
+      if (!activityComplete(entry, activity, resource)) continue;
       breakdown[activity] = (breakdown[activity] ?? 0) + 1;
       completed++;
     }

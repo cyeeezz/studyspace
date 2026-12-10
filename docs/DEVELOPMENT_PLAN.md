@@ -86,3 +86,9 @@ Production verification passed ESLint, strict TypeScript, 8 Vitest tests and 18 
 The owner accepted the frontend through Milestone 1.3. Milestone 1.4 verifies the accepted source and prepares the first backup to the private `cyeeezz/studyspace` repository. Repository access, remote history and approval must be checked before creating a commit or pushing. The backup covers the application, docs, tests, lockfile and configuration. Browser-local demo progress, generated output, credentials and Cloud workspace files stay outside the backup.
 
 ESLint, strict TypeScript, 8 Vitest tests, 18 Playwright Chromium tests against the production server, and the Next.js production build passed. The verification covered the map, eight quiz formats, guided study and the Profile heatmap. The Cloud workspace root had no usable Git metadata. A read-only HTTPS repository check returned 403, and the connected GitHub repository search did not list the private target. The source ZIP is available as a fallback. The first commit and remote history check remain pending repository access and owner approval.
+
+## Subject-independent learning verification
+
+The demo now includes authored resources and guided activities for Physics and Computer Science alongside the existing Biology, Mathematics and Psychology material. Cold and existing browser sessions use the same fixtures. Existing saved workspace state is preserved when the new seed subjects and tasks are added. Subject and topic IDs drive resource lookup, assessment filtering and progress attribution. Future document processing and AI generation remain separate milestones.
+
+Verification passed ESLint, strict TypeScript, the production build, 10 Vitest tests and the 23-test Playwright regression suite. A separate Computer Science knowledge-map and mixed-quiz test also passed.

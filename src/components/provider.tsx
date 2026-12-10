@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
-import { initial, type Demo } from '@/lib/demo';
+import { initial, restoreDemo, type Demo } from '@/lib/demo';
 
 const key = 'study-workspace-demo-v1';
 const hydrationSubscription = () => () => {};
@@ -20,7 +20,7 @@ function snapshot() {
   try {
     const raw = localStorage.getItem(key);
     if (raw !== lastRaw) {
-      cached = raw ? { ...initial, ...JSON.parse(raw) } : initial;
+      cached = raw ? restoreDemo(JSON.parse(raw)) : initial;
       lastRaw = raw;
     }
   } catch { return cached; }

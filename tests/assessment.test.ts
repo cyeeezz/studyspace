@@ -2,7 +2,9 @@ import { expect, test } from 'vitest';
 import { assess, answersReady, maxMarks, numberValue, objectiveMarks, summariseQuiz } from '../src/lib/assessment';
 import { quizBank, withLegacyResponses } from '../src/lib/quiz-bank';
 
-const bank = quizBank('Quadratic equations', 'maths', 'maths-1');
+import { learningResource } from '../src/lib/resources';
+
+const bank = quizBank(learningResource('maths', 'maths-1')!);
 
 test('the maths fixture spans eight formats and applies exact sets, blanks, tolerances and safe unit conversion', () => {
   expect(new Set(bank.map(question => question.type)).size).toBe(8);
