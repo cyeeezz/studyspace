@@ -8,7 +8,7 @@ export async function proxy(request: NextRequest) {
   const config = supabaseConfig();
   if (config) {
     const supabase = createServerClient(config.url, config.key, {
-      cookieOptions: { secure: authOrigin()?.startsWith('https:') },
+      cookieOptions: { httpOnly: true, secure: authOrigin()?.startsWith('https:') },
       global: { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }) },
       cookies: {
         getAll: () => request.cookies.getAll(),

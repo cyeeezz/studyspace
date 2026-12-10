@@ -118,4 +118,36 @@ The owner verified delivery and use of the default Supabase authentication email
 
 ESLint, strict TypeScript, 13 Vitest tests, 29 Chromium Playwright tests and the production build passed. Review captures cover 1440 × 900, 1024 × 768 and 390 × 844 in light and dark. Automated authentication checks used the local Auth API fixture without sending real emails.
 
-Milestones 2A and 2A.1 are accepted. Account identity and session handling are implemented. The personal workspace remains empty, with no persisted study preferences, subjects, exams or topics. Milestone 2B is the next stage and requires separate approval.
+Milestones 2A and 2A.1 are accepted. Account identity and session handling are implemented. At 2A acceptance the personal workspace was an empty shell. See Milestone 2B below for its persistence status.
+
+## Milestone 2B · Personal workspace persistence
+
+The workspace implements personal Home, Subjects, Calendar, Study and Profile routes with resumable onboarding. The database migration covers profiles, study preferences, subjects, multiple exams, manual topics and relationships with RLS and graph integrity constraints. The demo remains browser-local. The owner subsequently applied the migration and verified hosted persistence and isolation during Milestone 2C.
+
+Personal learning content, document processing, activity evidence, notifications and planning remain unavailable. Milestone 2C awaits separate approval.
+
+Local verification passed ESLint, strict TypeScript, 16 Vitest tests, 33 Playwright tests and the production build. Disposable PostgreSQL 17 and PostgREST verified persisted browser changes, two-account isolation and anonymous denial with mocked Auth. A two-connection PostgreSQL check confirmed that just one of two concurrent opposing prerequisites can commit. The Cloud preview was rebuilt. Hosted verification was completed later in Milestone 2C.
+
+## Milestone 2B.1 · Personal setup refinement
+
+The owner applied the 2B migration to the hosted development database and reviewed the personal workspace. This refinement groups setup into About you, Your study routine, Your first subject and You’re ready. Existing checkpoints 1, 2–3, 4–6 and 7–8 map to these stages. Checkpoint 8 remains complete. Successful forward saves advance to 2, 4, 7 and 8 without decreasing an existing checkpoint. No schema or policy changes are required.
+
+Profile and setup share the routine editor. The seven day values, session duration and weekly limit still use the existing preference record. New routines start with 60 minutes on weekdays, a calculated five-hour week and a 25-minute session preference. An existing cap is preserved until explicitly changed or removed. Effective capacity is the smaller of the daily total and the cap. Personal planning remains a later milestone.
+
+Local verification passed ESLint, strict TypeScript, 18 Vitest tests, 34 Playwright tests and the production build. Browser tests used mocked Auth and disposable PostgreSQL/PostgREST for persistence. Screens were reviewed at 1440 × 900, 1024 × 768 and 390 × 844 in light and dark. The Cloud preview was rebuilt. See Milestone 2C for the subsequent hosted workspace verification.
+
+## Milestone 2B.2 · Shared workspace and sample diagnostic
+
+Demo and personal routes reuse the setup frame, routine editor and Profile preference summaries. Each mode has its own save adapter. The calendar grid and knowledge-map renderer share presentation across the two modes. Demo preferences remain in browser storage and personal preferences keep the existing Supabase representation. An existing weekly limit that differs from the saved total stays in force until explicitly replaced. A limit equal to the saved total is treated as derived because the schema has no separate override flag.
+
+The diagnostic preview reuses the assessment engine with seeded questions from multiple topics, saved browser drafts, deferred feedback and evidence-based topic summaries. Sample revision suggestions are separate from mastery and planning. The conceptual reference was Rebound's diagnostic navigation and results flow at revision `c41881a`. Personal diagnostics still require assessment resources in a later milestone.
+
+Verification passed ESLint, strict TypeScript, 20 Vitest tests, 36 Playwright tests and the production build. Automated personal-workspace checks used mocked Auth with disposable PostgreSQL/PostgREST. The Cloud server passed setup and Profile dialog width checks at 390, 1024 and 1440 pixels. These automated checks used fixture data. See Milestone 2C for hosted verification.
+
+## Milestone 2C · Accepted
+
+The six-table migration and personal/demo boundaries were audited. Server-managed Auth cookies now use `HttpOnly`. Single-record writes report an unavailable record when no row was affected. The existing migration is unchanged.
+
+The owner confirmed successful hosted persistence, two-account isolation, read isolation, RLS on all six private tables, cross-account write protection, positive ownership controls and rollback and cleanup of temporary records. This closes the hosted verification gate. See the [security report](SECURITY_VERIFICATION.md) for the owner-confirmed results and separate automated evidence.
+
+Milestone 3A is next and awaits owner approval.

@@ -10,7 +10,8 @@ function subscribe(onChange: () => void) {
   return () => media.removeEventListener('change', onChange);
 }
 
-export function AccountAppearance({ children }: { children: ReactNode }) {
+export function AccountAppearance({ children, appearance = 'system', personal = false }: { children: ReactNode; appearance?: 'system' | 'light' | 'dark'; personal?: boolean }) {
   const dark = useSyncExternalStore(subscribe, () => window.matchMedia(preference).matches, () => false);
-  return <div className="workspace account-workspace" data-theme={dark ? 'dark' : 'light'}>{children}</div>;
+  const theme = appearance === 'system' ? (dark ? 'dark' : 'light') : appearance;
+  return <div className={personal ? 'workspace personal-workspace' : 'workspace account-workspace'} data-theme={theme}>{children}</div>;
 }

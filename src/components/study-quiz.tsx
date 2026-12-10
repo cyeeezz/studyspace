@@ -1,9 +1,11 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Check, ChevronLeft, ChevronRight, SlidersHorizontal } from 'lucide-react';
 import { answersReady, assess, maxMarks, parts, questionTypes, summariseQuiz, type Difficulty, type QuestionType, type QuizMode, type QuizQuestion } from '@/lib/assessment';
+import { diagnosticEvidence } from '@/lib/diagnostic';
 import { initial, type Demo } from '@/lib/demo';
 import { seedGraph } from '@/lib/graph';
 import { applyProgress, blankAttempt, type Attempt, type SessionProgress } from '@/lib/learning';
@@ -11,15 +13,15 @@ import { attemptQuestions, demoQuestionBank as bank, withLegacyResponses } from 
 import { learningResource, type LearningResource } from '@/lib/resources';
 import { QuestionFeedback, QuestionFields } from './quiz-question';
 import { useDemo } from './provider';
-import { Dialog, State } from './ui';
+import { Dialog, Progress, State } from './ui';
 
 const initialTopics = initial.subjects.flatMap(subject => seedGraph(subject).topics.map(topic => ({ subjectId: subject.id, ...topic })));
 const types = Object.keys(questionTypes) as QuestionType[];
 
 type Save = (change: (progress: SessionProgress) => SessionProgress) => void;
 
-export function StudyQuiz({ resource, progress, save, guidedPreset }: {
-  resource: LearningResource; progress: SessionProgress; save: Save; guidedPreset?: 'mixed' | 'standard';
+export function StudyQuiz({ resource, progress, save, guidedPreset, diagnosticTopics }: {
+  resource: LearningResource; progress: SessionProgress; save: Save; guidedPreset?: 'mixed' | 'standard'; diagnosticTopics?: { id: string; title: string }[];
 }) {
   const router = useRouter();
   const { state, update } = useDemo();
@@ -37,7 +39,9 @@ export function StudyQuiz({ resource, progress, save, guidedPreset }: {
   const index = Math.max(0, questions.findIndex(question => question.id === (attempt.cursor ?? questions.find(item => !attempt.checkedQuestions?.[item.id])?.id)));
   const question = questions[index];
   const checked = question && Boolean(attempt.checkedQuestions?.[question.id]);
-  const readyToSubmit = mode === 'Exam' || questions.every(question => attempt.checkedQuestions?.[question.id]);
+  const diagnostic = mode === 'Diagnostic';
+  const deferred = mode === 'Exam' || diagnostic;
+  const readyToSubmit = deferred || questions.every(question => attempt.checkedQuestions?.[question.id]);
 
   function change(changeAttempt: (current: Attempt) => Attempt, afterSubmission = false) {
     save(previous => {
@@ -83,12 +87,13 @@ export function StudyQuiz({ resource, progress, save, guidedPreset }: {
 
   const answeredCount = questions.filter(answered).length;
   const total = summariseQuiz(questions, attempt);
+  const evidence = diagnostic ? diagnosticEvidence(questions, attempt) : undefined;
   const allSingleChoice = questions.every(item => item.type === 'multiple-choice' && maxMarks(item) === 1);
   const topicName = (topicId: string) => Object.values(state.graphs).flatMap(graph => graph.topics).find(topic => topic.id === topicId)?.title ??
     initialTopics.find(topic => topic.id === topicId)?.title ?? 'Topic';
   return <div className="stack activity-content">
-    <div className="row spread wrap"><h3>{attempt.submitted ? 'Quiz results' : mode === 'Exam' ? 'Exam quiz' : mode === 'Diagnostic' ? 'Sample diagnostic' : 'Practice quiz'}</h3>
-      {!guidedPreset && <button className="button small" onClick={() => setConfiguring(true)}><SlidersHorizontal size={16} /> Configure quiz</button>}
+    <div className="row spread wrap"><h3>{attempt.submitted ? (diagnostic ? 'Diagnostic results' : 'Quiz results') : mode === 'Exam' ? 'Exam quiz' : mode === 'Diagnostic' ? 'Sample diagnostic' : 'Practice quiz'}</h3>
+      {!guidedPreset && !diagnosticTopics && <button className="button small" onClick={() => setConfiguring(true)}><SlidersHorizontal size={16} /> Configure quiz</button>}
     </div>
     {progress.attempts.length > 1 && <label className="quiz-attempt">Saved attempts<select value={attempt.id} onChange={event => {
       const id = Number(event.target.value);
@@ -96,16 +101,26 @@ export function StudyQuiz({ resource, progress, save, guidedPreset }: {
       save(previous => ({ ...previous, activeQuizAttempt: id }));
     }}>{progress.attempts.map(item => <option key={item.id} value={item.id}>Attempt {item.id} · {item.mode ?? 'Practice'} · {item.submitted ? 'Submitted' : 'Draft'}</option>)}</select></label>}
     {!question ? <State>No saved questions are available for this attempt.</State> : attempt.submitted ? <>
-      {allSingleChoice && <State kind="success">{total.automatic} of {questions.length} correct · {Math.round(total.automatic / questions.length * 100)}%</State>}
+      {allSingleChoice && !diagnostic && <State kind="success">{total.automatic} of {questions.length} correct · {Math.round(total.automatic / questions.length * 100)}%</State>}
       <div className="quiz-result-metrics">
         <div><small>Available marks</small><strong>{total.maximum}</strong></div>
         <div><small>Automatically awarded</small><strong>{total.automatic}</strong></div>
         <div><small>Self-assessed</small><strong>{total.written}</strong></div>
         <div><small>Pending assessment</small><strong>{total.pending}</strong></div>
       </div>
-      {total.pending ? <State>{total.pending} written marks are pending. Assess your written responses to complete the score.</State> : !allSingleChoice && <State kind="success">Overall score · {total.automatic + total.written}/{total.maximum} marks{total.written > 0 || Object.keys(attempt.selfAssessment ?? {}).length ? ' (includes self-assessed marks)' : ''}</State>}
+      {evidence ? <State>{evidence.assessed ? `${evidence.earned} of ${evidence.assessed} assessed marks · ${evidence.available} available` : 'Insufficient evidence for an overall score.'}{evidence.pending ? ` ${evidence.pending} written marks pending self-assessment.` : ''}</State>
+        : total.pending ? <State>{total.pending} written marks are pending. Assess your written responses to complete the score.</State> : !allSingleChoice && <State kind="success">Overall score · {total.automatic + total.written}/{total.maximum} marks{total.written > 0 || Object.keys(attempt.selfAssessment ?? {}).length ? ' (includes self-assessed marks)' : ''}</State>}
       <div className="row wrap"><button className="button" onClick={() => setIncorrectOnly(!incorrectOnly)} aria-pressed={incorrectOnly}>{incorrectOnly ? 'Show all answers' : 'Review incorrect answers'}</button><button className="button" onClick={() => newAttempt(attempt.questionIds)}>Retry quiz</button></div>
-      {!incorrectOnly && <div className="quiz-topic-results"><h4>Topic performance</h4>{[...new Set(questions.map(item => item.topicId))].map(id => {
+      {!incorrectOnly && diagnostic && <section className="quiz-topic-results stack"><h4>Revision priorities</h4>
+        <p>Sample suggestions from this attempt. Your mastery history and study plan stay separate.</p>
+        {(diagnosticTopics ?? [...new Set(questions.map(item => item.topicId))].map(id => ({ id, title: topicName(id) }))).map(topic => {
+          const detail = diagnosticEvidence(questions.filter(item => item.topicId === topic.id), attempt);
+          const label = !detail.assessed ? 'Insufficient evidence' : detail.earned / detail.assessed >= 0.8 ? 'Stronger topic' : 'Revise next';
+          return <div className="reading" key={topic.id}><strong>{topic.title} · {label}</strong><p>{detail.assessed ? `${detail.earned}/${detail.assessed} assessed marks` : 'Not assessed'}{detail.pending ? ` · ${detail.pending} written marks pending` : ''}{detail.assessed > 0 && detail.assessed < detail.available ? ' · Partial evidence' : ''}</p></div>;
+        })}
+        <Link className="button primary" href={`/study?subject=${subjectId}`}>Review subject materials</Link>
+      </section>}
+      {!incorrectOnly && !diagnostic && <div className="quiz-topic-results"><h4>Topic performance</h4>{[...new Set(questions.map(item => item.topicId))].map(id => {
         const score = summariseQuiz(questions.filter(question => question.topicId === id), attempt);
         return <p key={id}>{topicName(id)} · {score.automatic} automatic, {score.written} self-assessed, {score.pending} pending / {score.maximum} marks</p>;
       })}</div>}
@@ -118,20 +133,21 @@ export function StudyQuiz({ resource, progress, save, guidedPreset }: {
       })}
       {incorrectOnly && !questions.some(item => assess(item, attempt).incorrect) && <p>No incorrect objective answers.</p>}
     </> : <>
-      <div className="row spread wrap"><span className="quiet">Question {index + 1} of {questions.length} · Attempt {attempt.id}</span>{mode === 'Exam' && <span className="quiet">{answeredCount} answered · {questions.length - answeredCount} unanswered</span>}</div>
-      {mode === 'Exam' && <div className="row wrap" aria-label="Exam questions">{questions.map((item, position) => <button key={item.id} className="button small quiz-jump" aria-current={position === index ? 'step' : undefined} aria-label={`Question ${position + 1}, ${answered(item) ? 'answered' : 'unanswered'}`} onClick={() => change(current => ({ ...current, cursor: item.id }))}>{position + 1}{answered(item) && <Check size={12} />}</button>)}</div>}
-      <QuestionFields question={question} attempt={attempt} disabled={mode !== 'Exam' && checked} onChange={(id, value) => change(current =>
-        current.checkedQuestions?.[question.id] ? current : { ...current, cursor: question.id, responses: { ...current.responses, [id]: value } })} />
-      {mode !== 'Exam' && (checked
+      <div className="row spread wrap"><span className="quiet">Question {index + 1} of {questions.length} · Attempt {attempt.id}</span>{deferred && <span className="quiet">{answeredCount} answered · {questions.length - answeredCount} unanswered</span>}</div>
+      {diagnostic && <Progress label="Diagnostic progress" value={Math.round(answeredCount * 100 / questions.length)} />}
+      {deferred && <div className="row wrap" aria-label="Exam questions">{questions.map((item, position) => <button key={item.id} className="button small quiz-jump" aria-current={position === index ? 'step' : undefined} aria-label={`Question ${position + 1}, ${answered(item) ? 'answered' : 'unanswered'}`} onClick={() => change(current => ({ ...current, cursor: item.id }))}>{position + 1}{answered(item) && <Check size={12} />}</button>)}</div>}
+      <QuestionFields question={question} attempt={attempt} disabled={!deferred && checked} onChange={(id, value) => change(current =>
+        !deferred && current.checkedQuestions?.[question.id] ? current : { ...current, cursor: question.id, responses: { ...current.responses, [id]: value } })} />
+      {!deferred && (checked
         ? <QuestionFeedback question={question} attempt={attempt} onAssess={record} />
         : <button className="button primary" disabled={!answered(question)} onClick={() => change(current => ({ ...current, cursor: question.id, checkedQuestions: { ...current.checkedQuestions, [question.id]: true } }))}>Check answer</button>)}
       <div className="row wrap"><button className="button small" disabled={index === 0} onClick={() => change(current => ({ ...current, cursor: questions[index - 1].id }))}><ChevronLeft size={16} /> Previous question</button>
-        {index < questions.length - 1 && <button className="button small" disabled={mode !== 'Exam' && !checked} onClick={() => change(current => ({ ...current, cursor: questions[index + 1].id }))}>Next question <ChevronRight size={16} /></button>}
-        {readyToSubmit && <button className="button primary" onClick={() => mode === 'Exam' && answeredCount < questions.length ? setConfirming(true) : submit()}>Submit quiz <Check size={17} /></button>}
+        {index < questions.length - 1 && <button className="button small" disabled={!deferred && !checked} onClick={() => change(current => ({ ...current, cursor: questions[index + 1].id }))}>Next question <ChevronRight size={16} /></button>}
+        {readyToSubmit && <button className="button primary" onClick={() => deferred && answeredCount < questions.length ? setConfirming(true) : submit()}>{diagnostic ? 'Submit diagnostic' : 'Submit quiz'} <Check size={17} /></button>}
       </div>
     </>}
     {configuring && <QuizConfiguration demo={state} subjectId={subjectId} topicId={topicId} onClose={() => setConfiguring(false)} onStart={newAttempt} />}
-    {confirming && <Dialog title="Submit unfinished exam?" onClose={() => setConfirming(false)}><div className="stack page-gap"><p>{questions.length - answeredCount} unanswered {questions.length - answeredCount === 1 ? 'question remains' : 'questions remain'}. Submitting locks this attempt.</p><div className="row wrap"><button className="button" onClick={() => setConfirming(false)}>Keep working</button><button className="button primary" onClick={submit}>Submit exam</button></div></div></Dialog>}
+    {confirming && <Dialog title={diagnostic ? "Submit unfinished diagnostic?" : "Submit unfinished exam?"} onClose={() => setConfirming(false)}><div className="stack page-gap"><p>{questions.length - answeredCount} unanswered {questions.length - answeredCount === 1 ? 'question remains' : 'questions remain'}. Submitting locks this attempt.</p><div className="row wrap"><button className="button" onClick={() => setConfirming(false)}>Keep working</button><button className="button primary" onClick={submit}>{diagnostic ? 'Submit diagnostic' : 'Submit exam'}</button></div></div></Dialog>}
   </div>;
 }
 

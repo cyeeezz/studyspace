@@ -28,3 +28,9 @@ Home prioritises the upcoming session, groups the daily agenda and moves daily p
 ## Account entry
 
 The welcome page pairs a short product introduction and equal-sized account actions with one decorative sample workspace. The demo link sits below the account actions and explains that it requires no account. On narrow screens the preview follows the actions and drops the sample knowledge map. Use the coral accent with deep warm text for primary actions. Account forms use compact, opaque surfaces, visible field boundaries and text feedback for errors and confirmations. Entry pages follow the system appearance independently of the demo’s saved appearance.
+
+## Personal setup and study routine
+
+Personal setup uses one restrained panel, four progress segments and a small stage counter. Use a single tinted Lucide icon and a serif heading to anchor each stage. The routine offers duration cards and weekday toggles before showing individual time inputs. Pressed states combine coral tint, a visible border and accessible pressed semantics. Keep the custom controls and separate weekly cap behind disclosure controls. Reveal a saved unequal schedule so students can see their actual day values. Profile uses the same routine component. Completion summarises saved records and provides edit links.
+
+Demo and personal setup share the four-stage frame. Routine editors use compact duration steppers and one exact hours-and-minutes field per opened control. Individual days are disclosed on demand. Profile shows settings summaries and opens the shared editor in a dialog.

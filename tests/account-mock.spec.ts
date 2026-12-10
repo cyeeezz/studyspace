@@ -1,10 +1,15 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { expect, test } from '@playwright/test';
 
 const app = 'http://127.0.0.1:3105';
 const auth = 'http://127.0.0.1:3106';
+const localDatabase = process.env.STUDYSPACE_TEST_POSTGREST === '1';
+const database = 'http://127.0.0.1:3118';
+let databaseUnavailable = false;
+let rejectPersonalWrites = false;
+let emailLimitRequests = 0;
 const accounts = [
   { id: '68a9f953-466d-420f-ac99-dd4496631221', email: 'first@example.test' },
   { id: '10f5f5a7-ef32-465c-b90b-b654eb8143cc', email: 'second@example.test' },
@@ -15,7 +20,8 @@ function user(account: typeof accounts[number]) {
 }
 function session(account: typeof accounts[number], expiresIn = 3600) {
   const exp = Math.floor(Date.now() / 1000) + expiresIn;
-  const jwt = [encode({ alg: 'HS256', typ: 'JWT' }), encode({ sub: account.id, email: account.email, exp, role: 'authenticated' }), 'bW9jaw'].join('.');
+  const claims = [encode({ alg: 'HS256', typ: 'JWT' }), encode({ sub: account.id, email: account.email, exp, role: 'authenticated' })].join('.');
+  const jwt = claims + '.' + createHmac('sha256', 'studyspace-local-fixture-signing-key-32').update(claims).digest('base64url');
   return { access_token: jwt, refresh_token: 'mock-refresh-' + account.id, expires_in: expiresIn, token_type: 'bearer', user: user(account) };
 }
 const emails = new Map<string, { challenge: string; redirect: string }>();
@@ -32,7 +38,36 @@ const provider = createServer(async (request, response) => {
   const claims = token?.includes('.') ? JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()) : {};
   const identity = accounts.find(account => claims.sub === account.id);
   function reply(status: number, body: object) {
-    response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+    response.writeHead(status, { 'content-type': 'application/json', 'x-supabase-api-version': '2024-01-01' }).end(JSON.stringify(body));
+  }
+  if (path.startsWith('/rest/v1/')) {
+    if (rejectPersonalWrites && request.method !== 'GET') return reply(403, { code: 'fixture_write_rejected' });
+    if (databaseUnavailable) return reply(404, { code: 'fixture_unavailable' });
+    if (!localDatabase) return reply(200, []);
+    try {
+      const headers = new Headers();
+      for (const key of ['authorization', 'content-type', 'accept', 'prefer']) {
+        const value = request.headers[key];
+        if (typeof value === 'string') headers.set(key, value);
+      }
+      const result = await fetch(database + path.slice('/rest/v1'.length) + url.search, {
+        method: request.method, headers, body: raw || undefined,
+      });
+      response.writeHead(result.status, { 'content-type': result.headers.get('content-type') ?? 'application/json' }).end(await result.text());
+    } catch { reply(503, { code: 'local_database_unavailable' }); }
+    return;
+  }
+  if (path === '/auth/v1/signup' || path === '/auth/v1/recover') {
+    if (payload.email === 'email-limit@example.test') {
+      emailLimitRequests++;
+      await new Promise(resolve => setTimeout(resolve, 250));
+      return reply(429, { code: 'over_email_send_rate_limit' });
+    }
+    if (payload.email === 'invalid-address@example.test') return reply(422, { code: 'email_address_invalid' });
+  }
+  if (path === '/auth/v1/token') {
+    if (payload.email === 'attempt-limit@example.test') return reply(429, { code: 'over_request_rate_limit' });
+    if (payload.email === 'unconfirmed@example.test') return reply(400, { code: 'email_not_confirmed' });
   }
   switch (path) {
     case '/auth/v1/token': {
@@ -126,6 +161,49 @@ test.describe('account flows with a local Auth API fixture', () => {
     await expect(page).toHaveURL(app + '/forgot-password');
   });
 
+  test('explains authentication limits and blocks a second submission while an email request is in flight', async ({ page }) => {
+    const alert = page.getByRole('main').getByRole('alert');
+    await page.goto(app + '/register');
+    const address = page.getByLabel('Email address');
+    const password = page.getByLabel('Password', { exact: true });
+    const confirmation = page.getByLabel('Confirm password');
+    const register = page.getByRole('button', { name: 'Create account' });
+    await address.fill('mistyped-email');
+    await password.fill('password-test');
+    await confirmation.fill('password-test');
+    await register.click();
+    await expect(alert).toContainText('Enter a valid email address');
+    await address.fill('invalid-address@example.test');
+    await register.click();
+    await expect(alert).toContainText('check for typos');
+    await address.fill('email-limit@example.test');
+    await password.fill('password-test');
+    await confirmation.fill('password-test');
+    const before = emailLimitRequests;
+    await page.locator('.auth-form').evaluate((form: HTMLFormElement) => {
+      form.requestSubmit();
+      form.requestSubmit();
+    });
+    await expect(alert).toContainText('Too many emails were requested');
+    expect(emailLimitRequests - before).toBe(1);
+
+    await page.goto(app + '/forgot-password');
+    await address.fill('email-limit@example.test');
+    await page.getByRole('button', { name: 'Send reset link' }).click();
+    await expect(alert).toContainText('Too many emails were requested');
+    expect(emailLimitRequests - before).toBe(2);
+
+    await page.goto(app + '/login');
+    await address.fill('attempt-limit@example.test');
+    await password.fill('password-test');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(alert).toContainText('Too many authentication attempts');
+    await address.fill('unconfirmed@example.test');
+    await password.fill('password-test');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(alert).toContainText('Confirm your email before signing in');
+  });
+
   test('default confirmation and recovery links exchange PKCE codes in the requesting browser', async ({ page, browser }) => {
     await page.goto(app + '/register');
     await page.getByLabel('Email address').fill(accounts[0].email);
@@ -180,6 +258,8 @@ test.describe('account flows with a local Auth API fixture', () => {
     await expect(page.getByText('Signed in as first@example.test')).toBeVisible();
     const refreshed = (await page.context().cookies(app)).find(item => item.name === cookie.name);
     expect(Boolean(refreshed && refreshed.value !== cookie.value)).toBe(true);
+    expect(refreshed?.httpOnly).toBe(true);
+    expect(await page.evaluate(name => document.cookie.includes(name), cookie.name)).toBe(false);
     await page.reload();
     await expect(page.getByText('Signed in as first@example.test')).toBeVisible();
   });
@@ -216,4 +296,302 @@ test.describe('account flows with a local Auth API fixture', () => {
     await expect(page.getByText('Signed in as first@example.test')).toHaveCount(0);
     await expect(page.getByText('Your workspace is empty')).toBeVisible();
   });
+
+  test('reports unavailable personal data without substituting demo records', async ({ page }) => {
+    await page.goto(app + '/login');
+    await page.getByLabel('Email address').fill(accounts[0].email);
+    await page.getByLabel('Password', { exact: true }).fill('password-test');
+    databaseUnavailable = true;
+    try {
+      await page.getByRole('button', { name: 'Sign in' }).click();
+      await expect(page.getByRole('main').getByRole('alert')).toContainText('Personal data is unavailable');
+      await expect(page.getByText('Mathematics', { exact: true })).toHaveCount(0);
+      await page.getByRole('banner').getByRole('link', { name: 'Explore demo' }).click();
+      await expect(page.getByText('Demo workspace')).toBeVisible();
+    } finally { databaseUnavailable = false; }
+  });
+
+  test('persists the personal workspace through PostgreSQL and isolates two accounts', async ({ page, browser }) => {
+    test.skip(!localDatabase, 'Requires the disposable local PostgreSQL/PostgREST fixture.');
+    test.setTimeout(90_000);
+    const signInAs = async (target: typeof page, email: string) => {
+      await target.goto(app + '/login');
+      await target.getByLabel('Email address').fill(email);
+      await target.getByLabel('Password', { exact: true }).fill('password-test');
+      await target.getByRole('button', { name: 'Sign in' }).click();
+      await expect(target).toHaveURL(app + '/account');
+    };
+    await signInAs(page, accounts[0].email);
+    await page.goto(app + '/account/onboarding');
+    const screenshots = process.env.STUDY_SCREENSHOTS;
+    async function capture(stage: string) {
+      const initial = page.viewportSize()!;
+      for (const [device, width, height] of [['desktop', 1440, 900], ['tablet', 1024, 768], ['mobile', 390, 844]] as const) {
+        await page.setViewportSize({ width, height });
+        for (const colorScheme of ['light', 'dark'] as const) {
+          await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+          await expect(page.locator('.workspace')).toHaveAttribute('data-theme', colorScheme);
+          expect(await page.locator('.scroll-area').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+          if (stage === 'routine' && device === 'mobile') {
+            const next = await page.getByRole('button', { name: 'Continue', exact: true }).boundingBox();
+            expect(next && next.y + next.height).toBeLessThanOrEqual(height);
+          }
+          await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+          if (screenshots) await page.screenshot({ path: screenshots + '/' + stage + '-' + device + '-' + colorScheme + '.png',
+            style: '.workspace { height: auto !important; min-height: 100vh; overflow: visible !important } .scroll-area { overflow: visible !important }', fullPage: true });
+        }
+      }
+      await page.setViewportSize(initial);
+      await page.emulateMedia({ colorScheme: 'light' });
+    }
+
+    await expect(page.getByLabel('Preferred display name')).toHaveValue('first');
+    await page.getByLabel('Preferred display name').fill('Personal learner');
+    await page.getByText('Change time zone', { exact: true }).click();
+    await page.getByLabel('Time zone', { exact: true }).fill('Asia/Kuala_Lumpur');
+    await page.getByText('Change time zone', { exact: true }).click();
+    await capture('about');
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Your study routine' })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('5 hours across 5 study days.')).toBeVisible();
+    await capture('routine');
+    await page.getByRole('button', { name: /daily duration: 1 hour/ }).focus();
+    await page.keyboard.press('Enter');
+    await page.getByLabel('Exact daily duration').fill('0:30');
+    await expect(page.getByText('2 hours 30 minutes across 5 study days.')).toBeVisible();
+    await page.getByRole('button', { name: 'Monday' }).click();
+    await expect(page.getByRole('button', { name: 'Monday' })).toHaveAttribute('aria-pressed', 'false');
+    await page.getByRole('button', { name: 'Saturday' }).click();
+    await page.getByRole('button', { name: 'Customise each day' }).click();
+    await page.getByRole('button', { name: /Tuesday availability: 30 minutes/ }).click();
+    await page.getByLabel('Exact Tuesday availability').fill('0:40');
+    await page.getByRole('button', { name: /session duration: 25 minutes/ }).click();
+    await page.getByLabel('Exact session duration').fill('0:45');
+    await capture('routine-expanded');
+    rejectPersonalWrites = true;
+    try {
+      await page.getByRole('button', { name: 'Continue', exact: true }).click();
+      await expect(page.getByRole('main').getByRole('alert')).toContainText('couldn’t save');
+      await expect(page.getByRole('button', { name: /Tuesday availability: 40 minutes/ })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Your study routine' })).toBeVisible();
+    } finally { rejectPersonalWrites = false; }
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(page.getByLabel('Preferred display name')).toHaveValue('Personal learner');
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(page.getByRole('button', { name: /Tuesday availability: 40 minutes/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /session duration: 45 minutes/ })).toBeVisible();
+    await expect(page.getByText(/2 hours 40 minutes across 5 study days/)).toBeVisible();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Your first subject' })).toBeVisible();
+    const first = 'Algebra ' + randomUUID().slice(0, 8);
+    const second = 'Astronomy ' + randomUUID().slice(0, 8);
+    await page.getByRole('textbox', { name: 'Subject name' }).fill(first);
+    await page.getByRole('button', { name: 'mint' }).click();
+    await capture('subject');
+    await page.getByRole('button', { name: 'Save subject' }).click();
+    await expect(page.getByRole('link', { name: 'Manage', exact: true })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Subject name' })).toHaveCount(0);
+    await page.getByText('Add an upcoming exam', { exact: true }).click();
+    for (const [title, date, label] of [['Paper one', '2026-12-11', '11 Dec 2026'], ['Paper two', '2026-12-12', '12 Dec 2026']]) {
+      await page.getByLabel('Exam title').fill(title);
+      await page.getByLabel('Exam date').fill(date);
+      await page.getByRole('button', { name: 'Add exam' }).click();
+      await expect(page.getByText(title + ' · ' + label)).toBeVisible();
+    }
+    await page.getByLabel('Exam title').fill('Paper two');
+    await page.getByLabel('Exam date').fill('2026-12-12');
+    await page.getByRole('button', { name: 'Add exam' }).click();
+    await expect(page.getByText('This exam is already saved for that date.')).toBeVisible();
+    await expect(page.getByLabel('Exam title')).toHaveValue('Paper two');
+    await page.getByText('Add a topic manually', { exact: true }).click();
+    for (const title of ['Variables', 'Equations']) {
+      await page.getByLabel('Topic title').fill(title);
+      await page.getByRole('button', { name: 'Add topic' }).click();
+      await expect(page.getByRole('listitem').filter({ hasText: new RegExp('^' + title + '$') })).toBeVisible();
+    }
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'You’re ready.' })).toBeVisible();
+    await expect(page.getByText(/2 hours 40 minutes available weekly/)).toBeVisible();
+    await capture('ready');
+    await page.getByRole('button', { name: 'Enter Studyspace' }).click();
+    await expect(page.getByRole('heading', { name: 'Hello, Personal learner' })).toBeVisible();
+    await page.goto(app + '/account/onboarding');
+    await expect(page.getByRole('link', { name: 'Enter Studyspace' })).toBeVisible();
+    await page.getByRole('link', { name: 'Enter Studyspace' }).click();
+    await page.goto(app + '/account/profile');
+    await page.getByRole('link', { name: 'Review setup' }).click();
+    await expect(page.getByLabel('Preferred display name')).toHaveValue('Personal learner');
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(page.getByRole('button', { name: /Tuesday availability: 40 minutes/ })).toBeVisible();
+    await expect(page.getByText(/2 hours 40 minutes across 5 study days/)).toBeVisible();
+    await page.getByRole('button', { name: /session duration: 45 minutes/ }).click();
+    await page.getByLabel('Exact session duration').fill('0:25');
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Your subjects' })).toBeVisible();
+    await expect(page.getByRole('link', { name: first })).toHaveCount(1);
+    for (const text of ['Paper one · 11 Dec 2026', 'Paper two · 12 Dec 2026', 'Variables', 'Equations']) {
+      await expect(page.getByText(text, { exact: true })).toHaveCount(1);
+    }
+    await expect(page.getByRole('button', { name: /add exam|add topic|save subject/i })).toHaveCount(0);
+    await page.getByRole('link', { name: 'Continue' }).click();
+    await expect(page.getByText(/25 minutes preferred sessions/)).toBeVisible();
+    await page.getByRole('link', { name: 'Return to workspace' }).click();
+    await expect(page.getByRole('link', { name: 'Personal setup' })).toHaveCount(0);
+    await page.goto(app + '/account/onboarding');
+    await expect(page.getByRole('link', { name: 'Enter Studyspace' })).toBeVisible();
+    await page.getByRole('link', { name: 'Enter Studyspace' }).click();
+
+    await page.getByRole('navigation', { name: 'Personal navigation' }).getByText('Subjects').click();
+    await page.getByRole('textbox', { name: 'Subject name' }).fill(second);
+    await page.getByRole('button', { name: 'Create subject' }).click();
+    await expect(page.getByRole('link', { name: second })).toBeVisible();
+    await page.getByText('Edit subject', { exact: true }).click();
+    const edit = page.locator('details[open]').filter({ hasText: 'Edit subject' });
+    await edit.getByLabel('Subject name').fill(first + ' revised');
+    await edit.getByLabel('Subject colour').selectOption('mint');
+    await edit.getByRole('button', { name: 'Save subject' }).click();
+    await expect(page.getByRole('heading', { name: first + ' revised' })).toBeVisible();
+    await page.getByRole('button', { name: 'Save relationship' }).click();
+    await expect(page.getByText('Variables → Equations')).toBeVisible();
+    await page.getByLabel('From topic').selectOption({ label: 'Equations' });
+    await page.getByLabel('To topic').selectOption({ label: 'Variables' });
+    await page.getByRole('button', { name: 'Save relationship' }).click();
+    await expect(page.getByRole('main').getByRole('alert')).toContainText('conflict with your saved records');
+    await page.getByRole('button', { name: 'List', exact: true }).click();
+    await page.getByRole('button', { name: 'Variables', exact: true }).click();
+    await expect(page.getByText('Not assessed', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Canvas', exact: true }).click();
+    const node = page.locator('.react-flow__node').filter({ hasText: 'Variables' });
+    await node.scrollIntoViewIfNeeded();
+    const box = await node.boundingBox();
+    if (!box) throw new Error('Graph node is not visible');
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 35, box.y + box.height / 2 + 28, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(async () => {
+      const response = await page.request.get(auth + '/rest/v1/topics?select=position_x&title=eq.Variables', {
+        headers: { Authorization: 'Bearer ' + session(accounts[0]).access_token },
+      });
+      const rows = await response.json() as { position_x: number | null }[];
+      return Array.isArray(rows) && rows.some(row => row.position_x !== null);
+    }).toBe(true);
+    if (screenshots) {
+      await page.screenshot({ path: screenshots + '/personal-subjects.png' });
+    }
+    await page.getByRole('button', { name: 'List', exact: true }).click();
+    await page.getByRole('button', { name: 'Variables', exact: true }).click();
+    await page.getByRole('link', { name: 'Open in Study' }).click();
+    await expect(page.getByText('No notes, flashcards or quizzes for this topic yet.')).toBeVisible();
+    if (screenshots) await page.screenshot({ path: screenshots + '/personal-study.png' });
+    await page.getByRole('navigation', { name: 'Personal navigation' }).getByText('Calendar').click();
+    await expect(page.getByLabel('Subject')).toContainText(second);
+    await page.getByLabel('Subject').selectOption({ label: first + ' revised' });
+    if (screenshots) await page.screenshot({ path: screenshots + '/personal-calendar.png' });
+
+    await page.getByRole('navigation', { name: 'Personal navigation' }).getByText('Subjects').click();
+    const paper = page.locator('.reading').filter({ hasText: 'Paper two' });
+    await paper.getByText('Edit exam', { exact: true }).click();
+    await paper.getByLabel('Exam title').fill('Paper two revised');
+    await paper.getByRole('button', { name: 'Save exam' }).click();
+    await expect(paper.getByText('Paper two revised · 12 Dec 2026')).toBeVisible();
+    const topicCard = page.locator('.reading').filter({ has: page.locator('strong').filter({ hasText: /^Equations$/ }) });
+    await topicCard.getByText('Edit topic', { exact: true }).click();
+    await topicCard.getByLabel('Topic title').fill('Equations revised');
+    await topicCard.getByRole('button', { name: 'Save topic' }).click();
+    await expect(page.getByText('Variables → Equations revised', { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('Paper two revised · 12 Dec 2026')).toBeVisible();
+    await expect(page.getByText('Variables → Equations revised', { exact: true })).toBeVisible();
+    const revisedTopic = page.locator('.reading').filter({ has: page.locator('strong').filter({ hasText: /^Equations revised$/ }) });
+    await revisedTopic.locator('summary').filter({ hasText: /^Remove topic$/ }).click();
+    await revisedTopic.getByLabel('Confirm this change').check();
+    await revisedTopic.getByRole('button', { name: 'Remove topic' }).click();
+    await expect(page.getByText('Variables → Equations revised', { exact: true })).toHaveCount(0);
+    await expect(revisedTopic).toHaveCount(0);
+
+    const secondLink = page.getByRole('link', { name: second, exact: true });
+    const secondId = new URL((await secondLink.getAttribute('href'))!, app).searchParams.get('subject');
+    await secondLink.click();
+    await page.getByText('Edit subject', { exact: true }).click();
+    const stale = page.locator('details[open]').filter({ hasText: 'Edit subject' });
+    const headers = { Authorization: 'Bearer ' + session(accounts[0]).access_token };
+    const archive = await page.request.patch(auth + '/rest/v1/subjects?id=eq.' + secondId, {
+      headers, data: { archived_at: new Date().toISOString() },
+    });
+    expect(archive.ok()).toBe(true);
+    await stale.getByLabel('Subject name').fill('Stale edit');
+    await stale.getByRole('button', { name: 'Save subject' }).click();
+    await expect(page.getByRole('main').getByRole('alert')).toContainText('This record is no longer available');
+    await page.reload();
+    await expect(page.getByRole('link', { name: second, exact: true })).toHaveCount(0);
+
+
+    const other = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    try {
+      const mobile = await other.newPage();
+      await signInAs(mobile, accounts[0].email);
+      await expect(mobile.getByRole('heading', { name: 'Hello, Personal learner' })).toBeVisible();
+      if (screenshots) await mobile.screenshot({ path: screenshots + '/personal-home-mobile.png' });
+      await mobile.goto(app + '/account/profile');
+      await expect(mobile.getByRole('group', { name: 'session duration' })).toHaveCount(0);
+      await mobile.getByRole('button', { name: 'Edit study routine' }).click();
+      await expect(mobile.getByRole('button', { name: /Tuesday availability: 40 minutes/ })).toBeVisible();
+      await expect(mobile.getByRole('button', { name: /session duration: 25 minutes/ })).toBeVisible();
+      await mobile.getByRole('button', { name: 'Close dialog' }).click();
+      await mobile.getByRole('button', { name: 'Edit appearance' }).click();
+      await expect(mobile.getByLabel('Time zone', { exact: true })).toHaveValue('Asia/Kuala_Lumpur');
+      await mobile.getByLabel('Time zone', { exact: true }).fill('Europe/London');
+      await mobile.getByRole('button', { name: 'Save profile' }).click();
+      await expect(mobile.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
+      await mobile.getByRole('button', { name: 'Close dialog' }).click();
+      expect(await mobile.locator('.scroll-area').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      if (screenshots) await mobile.screenshot({ path: screenshots + '/personal-profile-mobile.png' });
+      await mobile.getByRole('button', { name: 'Sign out' }).click();
+      await expect(mobile.getByText('You’re signed out.')).toBeVisible();
+      await mobile.goto(app + '/account/subjects');
+      await expect(mobile).toHaveURL(app + '/login?notice=required');
+      await signInAs(mobile, accounts[0].email);
+      await mobile.goto(app + '/account/profile');
+      await expect(mobile.getByText('Europe/London', { exact: true })).toBeVisible();
+      await mobile.getByRole('button', { name: 'Sign out' }).click();
+      await expect(mobile.getByText('You’re signed out.')).toBeVisible();
+      await signInAs(mobile, accounts[1].email);
+      await expect(mobile.getByText(first + ' revised')).toHaveCount(0);
+      await expect(mobile.getByText('Personal learner')).toHaveCount(0);
+    } finally { await other.close(); }
+  });
+
+  test('resumes a legacy checkpoint, retains its cap and allows an empty workspace', async ({ page }) => {
+    test.skip(!localDatabase, 'Requires the disposable local PostgreSQL/PostgREST fixture.');
+    const headers = { Authorization: 'Bearer ' + session(accounts[1]).access_token };
+    const profile = await page.request.post(auth + '/rest/v1/profiles', {
+      headers, data: { display_name: 'Returning learner', timezone: 'UTC', onboarding_step: 3 },
+    });
+    expect(profile.ok()).toBe(true);
+    const preferences = await page.request.post(auth + '/rest/v1/study_preferences', {
+      headers, data: { weekday_minutes: [15, 30, 0, 0, 0, 0, 0], weekly_limit: 40, session_minutes: 25 },
+    });
+    expect(preferences.ok()).toBe(true);
+    await page.goto(app + '/login');
+    await page.getByLabel('Email address').fill(accounts[1].email);
+    await page.getByLabel('Password', { exact: true }).fill('password-test');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('heading', { name: 'Hello, Returning learner' })).toBeVisible();
+    await page.goto(app + '/account/onboarding');
+    await expect(page.getByRole('heading', { name: 'Your study routine' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Tuesday availability: 30 minutes/ })).toBeVisible();
+    await page.getByRole('button', { name: /Use 15 minutes on selected days/ }).click();
+    await page.getByRole('button', { name: /daily duration: 15 minutes/ }).click();
+    await page.getByLabel('Exact daily duration').fill('2:00');
+    await expect(page.getByText(/Current cap: 40 minutes/)).toBeVisible();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByRole('button', { name: 'Skip for now' }).click();
+    await expect(page.getByText('No subjects yet')).toBeVisible();
+    await expect(page.getByText(/40 minutes available weekly/)).toBeVisible();
+    await page.getByRole('button', { name: 'Enter Studyspace' }).click();
+    await expect(page.getByText('Your workspace is empty')).toBeVisible();
+  });
+
 });

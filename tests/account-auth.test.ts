@@ -35,3 +35,10 @@ test('default links accept only one PKCE code and never trust a destination or r
     expect(confirmationInput(new URLSearchParams(`code=${code}${suffix}`))).toBeNull();
   }
 });
+
+test('distinguishes auth request limits from email limits and invalid addresses', () => {
+  expect(authError({ status: 429 }, 'login')).toContain('Too many authentication attempts');
+  expect(authError({ code: 'over_email_send_rate_limit', status: 429 }, 'register')).toContain('Too many emails were requested');
+  expect(authError({ code: 'email_address_invalid', status: 422 }, 'forgot')).toContain('check for typos');
+  expect(authError({ code: 'email_not_confirmed', status: 400 }, 'login')).toContain('confirmation link');
+});

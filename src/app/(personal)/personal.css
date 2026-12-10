@@ -1,0 +1,8 @@
+.personal-workspace .personal-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; }
+.personal-workspace .personal-form { gap: 12px; }
+.personal-workspace .personal-form textarea { width: 100%; min-height: 74px; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 9px; }
+.personal-workspace .personal-edit > summary { padding-block: 6px; color: var(--accent-ink); font-weight: 620; }
+.personal-workspace .personal-edit[open] > summary { margin-bottom: 10px; }
+.personal-workspace .personal-confirm { display: flex; align-items: center; font-weight: 500; }
+.personal-workspace .personal-list { list-style: none; padding: 0; }
+.personal-workspace .personal-list > li { overflow-wrap: anywhere; }

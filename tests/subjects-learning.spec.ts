@@ -40,13 +40,11 @@ test('cross-subject configuration saves under the destination topic and empty su
   await expect(page).toHaveURL(/subject=physics&topic=physics-1/);
   await expect(page.getByRole('heading', { name: 'Sample diagnostic' })).toBeVisible();
   await page.getByRole('radio', { name: 'It doubles' }).check();
-  await page.getByRole('button', { name: 'Check answer' }).click();
   await page.getByRole('button', { name: 'Next question' }).click();
   await page.getByLabel('Numerical value').fill('4');
   await page.getByLabel('Your written response').fill('To the right, because the net force points right.');
-  await page.getByRole('button', { name: 'Check answer' }).click();
-  await page.getByRole('button', { name: 'Submit quiz' }).click();
-  await expect(page.getByText(/2 written marks are pending/)).toBeVisible();
+  await page.getByRole('button', { name: 'Submit diagnostic' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '2 written marks pending' })).toBeVisible();
   await page.goto('/study?subject=maths&topic=maths-1&activity=quiz');
   await expect(page.getByRole('heading', { name: 'Practice quiz' })).toBeVisible();
   await page.goto('/subjects');

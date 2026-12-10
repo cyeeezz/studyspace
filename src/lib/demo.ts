@@ -1,12 +1,17 @@
+import type { Preferences } from "./personal-workspace";
 import type { SubjectGraph } from "./graph";
 import type { Activity, SessionProgress } from "./learning";
 
 export const colours = ['blue', 'lavender', 'mint', 'peach', 'pink', 'yellow'] as const;
 export type Colour = typeof colours[number];
-export type Subject = { id: string; name: string; colour: Colour; exam: string; mastery: number | null; topics: string[] };
+export type Subject = { id: string; name: string; colour: Colour; exam: string; extraExams?: { id: string; title: string; date: string }[]; mastery: number | null; topics: string[] };
 export type Task = { id: string; subject: string; title: string; lessonKey?: string; topicId?: string; activityPlan?: readonly Activity[]; quizPreset?: 'mixed'; type: string; minutes: number; date: string; done: boolean; reason: string };
 export type Material = { id: string; subject: string; name: string; sample?: boolean };
-export type Demo = { subjects: Subject[]; tasks: Task[]; materials: Material[]; availability: number; duration: number; dark: boolean; reviews: number; quizzes: number; progress: Record<string, SessionProgress>; graphs: Record<string, SubjectGraph> };
+export type Demo = { routine?: Preferences; setup?: { stage: number; name: string; timezone: string; firstSubjectId?: string };  subjects: Subject[]; tasks: Task[]; materials: Material[]; availability: number; duration: number; dark: boolean; reviews: number; quizzes: number; progress: Record<string, SessionProgress>; graphs: Record<string, SubjectGraph> };
+
+export function subjectExams(subject: Subject) {
+  return [...(subject.exam ? [{ id: subject.id, title: `${subject.name} exam`, date: subject.exam }] : []), ...(subject.extraExams ?? [])];
+}
 
 export function dateKey(date: Date) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');

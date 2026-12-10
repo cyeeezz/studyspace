@@ -10,6 +10,7 @@ import { type Subject, type Task } from '@/lib/demo';
 import { seedGraph } from '@/lib/graph';
 import { activities, activityComplete, activityLabels, applyProgress, assignedActivities, blankProgress, finishSession, assignedQuizPreset, ratings, type Activity, type SessionProgress } from '@/lib/learning';
 
+import { DiagnosticPreview } from './diagnostic-preview';
 import { StudyQuiz } from './study-quiz';
 import { learningResource, taskResource, type Flashcard, type LearningResource } from '@/lib/resources';
 import { attemptQuestions, withLegacyResponses } from '@/lib/quiz-bank';
@@ -24,6 +25,7 @@ export function Study() {
   const initialTask = state.tasks.find(task => task.id === params.get('task')) ?? state.tasks.find(task => !task.done) ?? state.tasks[0];
   const wantedSubjectId = params.get('subject');
   const requested = activities.find(activity => activity.toLowerCase() === params.get('activity'));
+  if (params.get('diagnostic') === '1') return <DiagnosticPreview suggestedSubject={wantedSubjectId} />;
   return <StudyView key={params.toString()} taskId={initialTask?.id ?? ''} subjectId={wantedSubjectId ?? initialTask?.subject ?? state.subjects[0]?.id ?? ''} topicId={params.get('topic') ?? ''} requested={requested} initialMode={wantedSubjectId ? 'Free study' : 'Guided study'} />;
 }
 
@@ -42,7 +44,7 @@ function StudyView({ taskId, subjectId, topicId, initialMode, requested }: { tas
   const title = guided ? task?.title : topic?.title;
   const progressKey = task?.id ?? `free:${subject?.id}:${topic?.id}`;
   return <>
-    <div className="page-head row spread wrap"><div><h1>Study</h1><p>Work through a session or practise a topic independently.</p></div><Segmented options={['Guided study', 'Free study']} value={mode} onChange={setMode} label="Study mode" /></div>
+    <div className="page-head row spread wrap"><div><h1>Study</h1><p>Work through a session or practise a topic independently.</p><Link className="text-link" href={`/study?diagnostic=1&subject=${subject?.id ?? ''}`}>Try a sample diagnostic</Link></div><Segmented options={['Guided study', 'Free study']} value={mode} onChange={setMode} label="Study mode" /></div>
     <div className="dashboard study-layout"><div className="stack">{title && subject ? <Lesson key={progressKey} progressKey={progressKey} resource={resource} title={title} subject={subject} task={task} requested={!guided ? requested : undefined} /> : <State>{subject && !guided ? 'No learning materials for this selection. Document processing and AI-generated resources are planned for a later milestone.' : 'Choose a task or topic to begin.'}</State>}</div>
     <aside className="stack"><h2>{guided ? 'Study sessions' : 'Choose a topic'}</h2>{guided ? state.tasks.map(item => {
       const owner = state.subjects.find(subject => subject.id === item.subject);

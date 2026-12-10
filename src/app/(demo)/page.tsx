@@ -4,14 +4,14 @@ import { ArrowRight, CalendarDays, Clock3, Flame, NotebookPen } from 'lucide-rea
 import { useDemo } from '@/components/provider';
 import { Progress, State, SubjectIcon, TaskCard } from '@/components/ui';
 import { MiniCalendar } from '@/components/mini-calendar';
-import { dailySummary, demoDay, format, fromKey, profileSample } from '@/lib/demo';
+import { dailySummary, demoDay, format, fromKey, profileSample, subjectExams } from '@/lib/demo';
 
 export default function Home() {
   const { state } = useDemo();
   const { today, completed, percent, remaining } = dailySummary(state.tasks, demoDay);
   const next = today.find(task => !task.done);
   const nextSubject = state.subjects.find(subject => subject.id === next?.subject);
-  const exams = state.subjects.filter(subject => subject.exam >= demoDay).sort((a, b) => a.exam.localeCompare(b.exam));
+  const exams = state.subjects.flatMap(subject => subjectExams(subject).map(exam => ({ ...exam, subject }))).filter(exam => exam.date >= demoDay).sort((a, b) => a.date.localeCompare(b.date));
   return <>
     <div className="page-head home-head"><div className="date-line"><CalendarDays size={16} /> {format(fromKey(demoDay), { weekday: 'long', day: 'numeric', month: 'long' })}</div><h1>Good morning, Maya</h1><div className="home-intro"><p>Here’s what’s on your study plan today.</p><span><Flame size={17} /> {profileSample.currentStreak}-day streak</span></div></div>
     <div className="dashboard home-dashboard"><div className="stack">
@@ -29,8 +29,8 @@ export default function Home() {
       </section>
       <MiniCalendar />
       <section className="card sidebar-card"><div className="row spread"><h2>Upcoming exams</h2><Link href="/calendar" className="text-link" aria-label="View all dates"><ArrowRight size={18} /></Link></div>
-      {exams.length ? <ul className="list-clean exams">{exams.map(subject => <li key={subject.id}><SubjectIcon subject={subject} /><span><strong>{subject.name}</strong><small>{format(fromKey(subject.exam), { weekday: 'short', day: 'numeric', month: 'short' })}</small></span></li>)}</ul> : <State>No upcoming exams.</State>}
-      <div className="mini-foot">{exams.length ? `Next reminder · ${exams[0].name} exam` : 'Reminders appear when an exam is scheduled.'}</div></section>
+      {exams.length ? <ul className="list-clean exams">{exams.map(subject => <li key={subject.id}><SubjectIcon subject={subject.subject} /><span><strong>{subject.id === subject.subject.id ? subject.subject.name : subject.title}</strong><small>{format(fromKey(subject.date), { weekday: 'short', day: 'numeric', month: 'short' })}</small></span></li>)}</ul> : <State>No upcoming exams.</State>}
+      <div className="mini-foot">{exams.length ? `Next reminder · ${exams[0].title}` : 'Reminders appear when an exam is scheduled.'}</div></section>
     </aside></div>
   </>;
 }

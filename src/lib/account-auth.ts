@@ -6,7 +6,7 @@ export type AuthMode = typeof authModes[number];
 export type AuthActionState = { error?: string; message?: string };
 export const recoveryCookie = 'studyspace-recovery';
 
-const email = z.string().trim().max(254).pipe(z.email({ error: 'Enter a valid email address.' }));
+const email = z.string().trim().max(254, 'Enter an email address with no more than 254 characters.').pipe(z.email({ error: 'Enter a valid email address.' }));
 const password = z.string().min(8, 'Use at least 8 characters for your password.').max(72, 'Use no more than 72 characters.').refine(value => new TextEncoder().encode(value).length <= 72, 'Use a password with up to 72 UTF-8 bytes.');
 const loginPassword = z.string().min(1, 'Enter your password.').max(1024);
 const registration = z.object({ email, password, confirmPassword: z.string() }).refine(value => value.password === value.confirmPassword, 'Passwords must match.');
@@ -48,9 +48,12 @@ export function confirmationInput(query: URLSearchParams): ConfirmationInput | n
 }
 
 export function authError(error: { code?: string; status?: number }, mode: AuthMode) {
-  if (error.code === 'email_not_confirmed') return 'Confirm your email before signing in.';
+  if (error.code === 'over_email_send_rate_limit') return 'Too many emails were requested. Wait before requesting another. If a link has already arrived, check your inbox and spam folder and use the newest link.';
+  if (error.code === 'over_request_rate_limit' || error.status === 429) return 'Too many authentication attempts. Wait before trying again.';
+  if (error.code === 'email_address_invalid' || error.code === 'invalid_email') return 'Enter a valid email address and check for typos.';
+  if (error.code === 'email_address_not_authorized') return 'This address can’t receive account emails on this instance. Check the address you entered.';
+  if (error.code === 'email_not_confirmed') return 'Confirm your email before signing in. Check your inbox and spam folder for the confirmation link.';
   if (error.code === 'weak_password' || error.code === 'same_password') return 'Choose a different password that meets the requirements.';
-  if (error.status === 429) return 'Too many attempts. Wait a moment and try again.';
   if (!error.status || error.status >= 500) return 'Account services are temporarily unavailable. Try again in a moment.';
   if (mode === 'login') return 'The email or password was incorrect.';
   return 'We couldn’t complete this request. Check your details and try again.';

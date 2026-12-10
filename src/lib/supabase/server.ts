@@ -9,7 +9,7 @@ export async function createServerSupabase() {
   const jar = await cookies();
   return createServerClient(config.url, config.key, {
     global: { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }) },
-    cookieOptions: { secure: authOrigin()?.startsWith('https:') },
+    cookieOptions: { httpOnly: true, secure: authOrigin()?.startsWith('https:') },
     cookies: {
       getAll: () => jar.getAll(),
       setAll(values) {

@@ -16,14 +16,16 @@ type Editor = 'add' | 'rename' | 'remove' | 'connect';
 const homeViewport = { x: 30, y: 28, zoom: 0.9 };
 const fitOptions = { padding: 0.2, maxZoom: 1.12 };
 
-export function KnowledgeMap({ subject }: { subject: Subject }) {
-  return <ReactFlowProvider><GraphView subject={subject} /></ReactFlowProvider>;
+type PersonalMap = { graph: SubjectGraph; move: (id: string, position: GraphNode['position']) => Promise<{ error?: string }> };
+
+export function KnowledgeMap({ subject, personal }: { subject: Subject; personal?: PersonalMap }) {
+  return <ReactFlowProvider><GraphView subject={subject} personal={personal} /></ReactFlowProvider>;
 }
 
-function GraphView({ subject }: { subject: Subject }) {
+function GraphView({ subject, personal }: { subject: Subject; personal?: PersonalMap }) {
   const { state, update } = useDemo();
-  const seed = useMemo(() => seedGraph(subject), [subject]);
-  const graph = state.graphs[subject.id] ?? seed;
+  const seed = useMemo(() => personal?.graph ?? seedGraph(subject), [subject, personal]);
+  const graph = personal?.graph ?? state.graphs[subject.id] ?? seed;
   const [selected, setSelected] = useState('');
   const [search, setSearch] = useState('');
   const [mastery, setMastery] = useState('all');
@@ -31,6 +33,7 @@ function GraphView({ subject }: { subject: Subject }) {
   const [view, setView] = useState('Canvas');
   const [editor, setEditor] = useState<Editor>();
   const [error, setError] = useState('');
+  const [positionError, setPositionError] = useState('');
   const [collapsed, setCollapsed] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const expansionControl = useRef<HTMLButtonElement>(null);
@@ -93,8 +96,13 @@ function GraphView({ subject }: { subject: Subject }) {
     update(data => ({ ...data, graphs: { ...data.graphs, [subject.id]: change(data.graphs[subject.id] ?? seed) } }));
   }, [update, subject.id, seed]);
   const commitPosition = useCallback((_: unknown, node: GraphNode) => {
+    if (personal) {
+      setPositionError('');
+      void personal.move(node.id, node.position).then(result => setPositionError(result.error ?? '')).catch(() => setPositionError('This position could not be saved.'));
+      return;
+    }
     saveGraph(current => ({ ...current, topics: current.topics.map(item => item.id === node.id ? { ...item, position: node.position } : item) }));
-  }, [saveGraph]);
+  }, [saveGraph, personal]);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -139,10 +147,11 @@ function GraphView({ subject }: { subject: Subject }) {
   return <div className={`stack graph-workspace tone-${subject.colour} ${expanded ? 'graph-expanded' : ''}`}>
     <div className="graph-toolbar">
       <label className="graph-search"><span><Search size={15} /> Topic search</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Find a topic" /></label>
-      <label>Mastery<select aria-label="Mastery" value={mastery} onChange={event => setMastery(event.target.value)}><option value="all">All levels</option><option value="review">Below 70%</option><option value="confident">70% and above</option><option value="unknown">Not assessed</option></select></label>
+      {!personal && <label>Mastery<select aria-label="Mastery" value={mastery} onChange={event => setMastery(event.target.value)}><option value="all">All levels</option><option value="review">Below 70%</option><option value="confident">70% and above</option><option value="unknown">Not assessed</option></select></label>}
       <label>Relationships<select aria-label="Relationships" value={relationship} onChange={event => setRelationship(event.target.value)}><option value="all">All types</option><option value="prerequisite">Prerequisites</option><option value="related">Related topics</option></select></label>
     </div>
-    <div className="row spread wrap"><Segmented label="Map view" value={view} options={['Canvas', 'List']} onChange={setView} /><div className="row wrap"><button ref={expansionControl} className="button small" aria-expanded={expanded} onClick={toggleExpanded}>{expanded ? <Minimize size={16} /> : <Maximize size={16} />}{expanded ? 'Exit expanded map' : 'Expand map'}</button><button className="button small" disabled={!selected} onClick={() => select('')}>Reset selection</button><button className="button small" disabled={graph.topics.length < 2} onClick={() => edit('connect')}><GitBranch size={16} /> Connect topics</button><button className="button small primary" onClick={() => edit('add')}><Plus size={16} /> Add topic</button></div></div>
+    <div className="row spread wrap"><Segmented label="Map view" value={view} options={['Canvas', 'List']} onChange={setView} /><div className="row wrap"><button ref={expansionControl} className="button small" aria-expanded={expanded} onClick={toggleExpanded}>{expanded ? <Minimize size={16} /> : <Maximize size={16} />}{expanded ? 'Exit expanded map' : 'Expand map'}</button><button className="button small" disabled={!selected} onClick={() => select('')}>Reset selection</button>{!personal && <><button className="button small" disabled={graph.topics.length < 2} onClick={() => edit('connect')}><GitBranch size={16} /> Connect topics</button><button className="button small primary" onClick={() => edit('add')}><Plus size={16} /> Add topic</button></>}</div></div>
+    {positionError && <State kind="error">{positionError}</State>}
     <div className="graph-layout"><div className="stack">
       <div className="map" hidden={view !== 'Canvas'} aria-label="Topic relationship canvas" onKeyDownCapture={event => {
         const node = (event.target as HTMLElement).closest<HTMLElement>('.react-flow__node');
@@ -175,9 +184,9 @@ function GraphView({ subject }: { subject: Subject }) {
       <dl className="topic-metrics"><div><dt>Mastery</dt><dd>{topic.mastery === null ? 'Not assessed' : `${topic.mastery}%`}</dd></div><div><dt>Revision priority</dt><dd>{topic.priority}</dd></div><div><dt>Study time</dt><dd>{topic.minutes ? `${topic.minutes} min` : 'Unknown'}</dd></div></dl>
       <div><h3>Subtopics</h3><p>{topic.subtopics.join(' · ') || 'None recorded'}</p></div>
       <div><h3>Prerequisites</h3><p>{neighbours(false)}</p></div><div><h3>Dependents</h3><p>{neighbours(true)}</p></div><div><h3>Related concepts</h3><p>{incident.filter(edge => edge.kind === 'related').map(edge => titleOf(edge.source === selected ? edge.target : edge.source)).join(', ') || 'None'}</p></div>
-      {learningResource(subject.id, topic.id) ? <div className="row wrap" aria-label="Open study resources">{['Notes', 'Flashcards', 'Quiz'].map(activity => <Link key={activity} className="button small" href={`/study?subject=${subject.id}&topic=${topic.id}&activity=${activity.toLowerCase()}`}>{activity}</Link>)}</div> : <p className="quiet">No sample resources for this topic. Document processing and AI-generated resources are planned for a later milestone.</p>}
-      <div className="row wrap"><button className="button small" onClick={() => edit('rename')}>Rename topic</button><button className="button small danger" onClick={() => edit('remove')}>Remove topic</button></div>
-      {incident.length > 0 && <div className="stack relation-list"><h3>Relationships</h3>{incident.map(edge => <div key={edge.id} className="relation-row"><small>{titleOf(edge.source)} {edge.kind === 'prerequisite' ? '→' : '–'} {titleOf(edge.target)}</small><button className="text-link" onClick={() => saveGraph(current => ({ ...current, edges: current.edges.filter(item => item.id !== edge.id) }))} aria-label={`Remove relationship between ${titleOf(edge.source)} and ${titleOf(edge.target)}`}>Remove</button></div>)}</div>}
+      {personal ? <Link className="text-link" href={`/account/study?subject=${subject.id}&topic=${topic.id}`}>Open in Study</Link> : learningResource(subject.id, topic.id) ? <div className="row wrap" aria-label="Open study resources">{['Notes', 'Flashcards', 'Quiz'].map(activity => <Link key={activity} className="button small" href={`/study?subject=${subject.id}&topic=${topic.id}&activity=${activity.toLowerCase()}`}>{activity}</Link>)}</div> : <p className="quiet">No sample resources for this topic. Document processing and AI-generated resources are planned for a later milestone.</p>}
+      {!personal && <><div className="row wrap"><button className="button small" onClick={() => edit('rename')}>Rename topic</button><button className="button small danger" onClick={() => edit('remove')}>Remove topic</button></div>
+      {incident.length > 0 && <div className="stack relation-list"><h3>Relationships</h3>{incident.map(edge => <div key={edge.id} className="relation-row"><small>{titleOf(edge.source)} {edge.kind === 'prerequisite' ? '→' : '–'} {titleOf(edge.target)}</small><button className="text-link" onClick={() => saveGraph(current => ({ ...current, edges: current.edges.filter(item => item.id !== edge.id) }))} aria-label={`Remove relationship between ${titleOf(edge.source)} and ${titleOf(edge.target)}`}>Remove</button></div>)}</div>}</>}
     </>}
     </aside></div>
     {editor && <Dialog title={editorTitle} onClose={() => setEditor(undefined)}><form className="stack page-gap" onSubmit={submit}>

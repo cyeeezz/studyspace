@@ -31,9 +31,11 @@ test('calendar ranges, mouse and keyboard details, dark appearance and dated com
   await expect(heatmap.locator('[title="January 2026"]')).toBeAttached();
   const getFill = () => day('2026-12-10').evaluate(node => getComputedStyle(node).backgroundColor);
   const light = await getFill();
+  await page.getByRole('button', { name: 'Edit appearance' }).click();
   await page.getByRole('button', { name: 'Dark', exact: true }).click();
   await expect.poll(getFill).not.toBe(light);
   await page.getByRole('button', { name: 'Light', exact: true }).click();
+  await page.getByRole('button', { name: 'Close dialog' }).click();
 
   await page.goto('/study?task=membranes');
   await expect(page.locator('.workspace')).toHaveAttribute('data-ready', 'true');

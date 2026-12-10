@@ -62,3 +62,13 @@ The learning UI consumes a resource resolved by subject and topic ID. The demo a
 ### Milestone 2A identity boundary
 
 The demo and account App Router groups use separate layouts. The demo layout owns the browser-local provider. Personal routes read the verified Supabase Auth user on the server on each request. Account responses are private and uncached, and private data is not stored in the demo provider or another client store. Next.js Proxy propagates refreshed cookies for protected routes. Server actions handle credential submissions, and the email callback exchanges a single PKCE code using the SDK’s verifier cookie or accepts a single supported legacy token hash/type pair. The SDK’s stored recovery marker and successful session exchange determine the fixed destination. Query-supplied destinations and recovery hints do not influence routing.
+
+### Milestone 2B personal data
+
+Authenticated routes under `/account` use a separate route layout and share the demo shell's navigation treatment, theme, subject icons, status states and knowledge-map renderer. They read user-owned records through a verified user-scoped client. Server Actions validate form input, scope reads and writes to the verified identity, and revalidate the personal layout. Supabase performs ownership and graph integrity checks. Server fetching bypasses shared caches and request memoisation is limited to the current render. A database failure shows a private-workspace error state. Public demo routes still use their own browser-local provider and data. No personal records are copied into the demo store.
+
+An onboarding step is saved independently of the forms on that step. Each form saves to the same record used on Profile or Subjects. Users can skip creating a subject, exam or topic. Graph moves update only the moved topic's coordinates on drag completion.
+
+### Milestone 2C verification
+
+Server-managed Supabase session cookies use `HttpOnly`. Private reads use verified identity and no shared cache. Single-record updates and deletes check that a row was affected. See [security verification](SECURITY_VERIFICATION.md) for the local and hosted verification boundary and future storage requirements.

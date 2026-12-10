@@ -1,6 +1,6 @@
 # Studyspace
 
-Studyspace is a study workspace prototype for organising subjects, exploring how topics connect, and practising with notes, flashcards and quizzes. Milestones 1, 2A and 2A.1 are complete and accepted. Studyspace offers a self-contained browser-local demo alongside Supabase authentication and a separate personal workspace.
+Studyspace is a study workspace prototype for organising subjects, exploring how topics connect, and practising with notes, flashcards and quizzes. The frontend prototype and Milestones 2A through 2C are accepted. Studyspace offers a self-contained browser-local demo alongside Supabase authentication and a separate personal workspace.
 
 ## What you can try
 
@@ -42,11 +42,11 @@ In Codex Cloud, when system Chromium is available, run `PLAYWRIGHT_CHROMIUM_EXEC
 
 Progress, subject edits, graph positions, settings and quiz drafts are stored in this browser’s local storage. They survive a refresh in the same browser and origin. **Profile → Reset demo changes** restores the sample data. The demo uses a fixed study date and a finite question bank. Exam answer keys ship in the browser bundle, and written marks are self-assessed. Sample document selections do not process files. Scheduling and historical mastery examples are illustrative.
 
-Milestone 2A adds the account flows described below. Private subject storage starts in Milestone 2B. Document processing, secure assessment delivery and adaptive scheduling are later milestones. See the [development plan](docs/DEVELOPMENT_PLAN.md), [architecture](docs/ARCHITECTURE.md) and [database schema](docs/DATABASE_SCHEMA.md). The environment template contains empty placeholders for later integrations.
+Personal workspaces save profile preferences, subjects, exams, topics and knowledge maps. Four-stage onboarding can be revisited from Profile, and weekly availability is calculated from the saved daily routine. The demo includes a diagnostic assessment preview. Apply the development migration before using those features. Document processing, secure assessment delivery and adaptive scheduling are later milestones. See the [development plan](docs/DEVELOPMENT_PLAN.md), [architecture](docs/ARCHITECTURE.md) and [database schema](docs/DATABASE_SCHEMA.md). The environment template contains empty placeholders for later integrations.
 
 ## Supabase accounts
 
-Open **Account** in the demo header or visit `/welcome`. The demo remains available on `/` without configuration. The accepted welcome page, sign-in, registration and recovery forms follow the device’s light or dark appearance. Signing in opens an empty personal workspace with its own session. It does not import demo data. Profiles, study preferences, persistent onboarding and saved subjects require Milestone 2B.
+Open **Account** in the demo header or visit `/welcome`. The demo remains available on `/` without configuration. The accepted welcome page, sign-in, registration and recovery forms follow the device’s light or dark appearance. Signing in opens a separate personal workspace with its own session and records. New accounts start without sample data. Milestone 2B saves profile, appearance, study preferences, onboarding progress, subjects, exams and topic maps when the database migration is present.
 
 ### Configure Codex Cloud
 
@@ -74,3 +74,29 @@ Custom SMTP is deferred until a later deployment needs custom templates or broad
 ### Account test fixture
 
 After a credential-free production build, run the browser suite with `STUDYSPACE_MOCK_AUTH=1` to run the separately bound local Auth fixture as well. The fixture checks application behaviour without sending email or contacting Supabase. The owner verified the live default email flow in the Cloud preview. The final automated checks use the fixture for PKCE, recovery and session refresh.
+
+## Milestone 2B database setup
+
+Apply the [personal workspace migration](supabase/migrations/20261210000100_personal_workspace.sql) once to your Studyspace **development** project. From the Supabase dashboard, select **Studyspace → SQL Editor → New query**, paste the complete migration SQL, review it, then select **Run**. This is the application migration. The files under `supabase/tests` are for disposable databases.
+
+In **Table Editor**, confirm that `profiles`, `study_preferences`, `subjects`, `exams`, `topics` and `topic_edges` appear under the public schema and have RLS enabled. Check ownership policies in **Authentication → Policies**. The SQL Editor uses an administrative role, so its ability to see rows does not verify what an app user can see.
+
+For a read-only check, open a second query and run the following. Expect six rows with `rls_enabled` true and ownership policies listed for all six tables.
+
+```sql
+select c.relname as table_name, c.relrowsecurity as rls_enabled
+from pg_class c join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public' and c.relname in
+  ('profiles', 'study_preferences', 'subjects', 'exams', 'topics', 'topic_edges')
+order by c.relname;
+
+select tablename, policyname, cmd, roles from pg_policies
+where schemaname = 'public' and tablename in
+  ('profiles', 'study_preferences', 'subjects', 'exams', 'topics', 'topic_edges')
+order by tablename, cmd;
+```
+
+
+In the preview, sign in, save your profile, finish personal setup and add two subjects, multiple exams and a few topics. Reload and sign in from another browser with the same account to confirm persistence. In a separate browser profile, sign in with another development account, confirm the first account’s records are absent, and verify that opening a copied Subjects URL cannot reveal the first account’s data. Sign out and revisit `/account/subjects` to check the sign-in redirect. The owner completed the hosted persistence, two-account isolation, RLS and rollback-only write protection checks and accepted Milestone 2C. See the [security report](docs/SECURITY_VERIFICATION.md) for the manually confirmed results and separate automated test evidence.
+
+Exam reminder dates are saved for future use. Archive hides a subject and its children from personal views and retains its data. A restore interface, notifications, personal study resources, progress statistics and adaptive planning are outside this milestone. See [local database and browser checks](supabase/tests/README.md).

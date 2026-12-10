@@ -5,7 +5,7 @@ import { BookOpen, Calculator, Brain, Layers, ScanText, ListChecks, X, CircleHel
 import { assignedActivities } from '@/lib/learning';
 import type { Subject, Task } from '@/lib/demo';
 
-export function SubjectIcon({ subject }: { subject: Subject }) {
+export function SubjectIcon({ subject }: { subject: Pick<Subject, "id" | "colour"> }) {
   const Icon = subject.id === 'maths' ? Calculator : subject.id === 'psychology' ? Brain : BookOpen;
   return <span className={`subject-icon tone-${subject.colour}`}><Icon size={20} /></span>;
 }
