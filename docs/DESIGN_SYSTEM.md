@@ -24,3 +24,7 @@ The web-based glass dock uses translucent warm tint, blur and saturation above c
 ## Layout
 
 Home prioritises the upcoming session, groups the daily agenda and moves daily progress, calendar and exams into the contextual rail. Study pairs an activity checklist with one reading or practice surface at a time. Subjects groups subject switching and study links. Its map uses a dotted canvas, solid directed prerequisites, dashed related edges, selection emphasis and an inspector beside the graph on desktop and collapsible underneath on narrow screens. The list view offers equivalent topic selection without pointer interaction. Calendar and Profile retain compact textual details alongside events or charts. Test contrast, keyboard focus, horizontal overflow, safe-area clearance and responsive layouts.
+
+## Account entry
+
+The welcome page pairs a short product introduction and equal-sized account actions with one decorative sample workspace. The demo link sits below the account actions and explains that it requires no account. On narrow screens the preview follows the actions and drops the sample knowledge map. Use the coral accent with deep warm text for primary actions. Account forms use compact, opaque surfaces, visible field boundaries and text feedback for errors and confirmations. Entry pages follow the system appearance independently of the demo’s saved appearance.

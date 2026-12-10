@@ -58,3 +58,7 @@ Mark objective answers with explicit keys. Multiple select requires an exact opt
 ### Subject-independent demo resources
 
 The learning UI consumes a resource resolved by subject and topic ID. The demo adapter supplies notes, literal code examples, flashcard IDs and typed quiz questions. Display names and user-created topics cannot select another subject’s resources. Guided sessions resolve the same resource using their scheduled task scope. Free study saves under a subject and topic key. Configured quizzes use the destination topic’s progress key and retain each question’s own topic ID. The sample diagnostic shares the assessment renderer and marking rules without generating mastery evidence. The same resource shape can be projected from authenticated database records later.
+
+### Milestone 2A identity boundary
+
+The demo and account App Router groups use separate layouts. The demo layout owns the browser-local provider. Personal routes read the verified Supabase Auth user on the server on each request. Account responses are private and uncached, and private data is not stored in the demo provider or another client store. Next.js Proxy propagates refreshed cookies for protected routes. Server actions handle credential submissions, and the email callback exchanges a single PKCE code using the SDK’s verifier cookie or accepts a single supported legacy token hash/type pair. The SDK’s stored recovery marker and successful session exchange determine the fixed destination. Query-supplied destinations and recovery hints do not influence routing.

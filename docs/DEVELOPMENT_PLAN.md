@@ -98,6 +98,24 @@ Verification passed ESLint, strict TypeScript, the production build, 10 Vitest t
 
 The owner accepted the multi-subject frontend. The browser-local demo includes five main pages, light and dark appearance, the interactive knowledge map, guided and free study, eight quiz formats with Practice and Exam modes, written self-assessment, task and calendar synchronisation, and the activity heatmap. Subjects without learning resources show an empty state.
 
-Milestone 2 is the next development stage and awaits separate approval. It will introduce authentication and private subject persistence. Document processing, inference and adaptive scheduling remain later milestones.
+Milestone 2 introduces authentication and private subject persistence in separately approved stages. Document processing, inference and adaptive scheduling remain later milestones.
 
 Acceptance verification passed ESLint, strict TypeScript, 10 Vitest tests, 24 Playwright tests against the production server, and the Next.js production build. Browser checks also confirmed the coral accent in both appearances.
+
+## Milestone 2A · Authentication and workspace boundary
+
+Add cookie-based Supabase Auth with server actions, server identity verification, a Next.js Proxy session refresh, default-email PKCE code exchange, optional token-hash confirmation, and account recovery. Public demo routes keep their browser-local provider. Personal routes use a separate layout, validate the session on the server and start empty. No personal records are imported from demo storage.
+
+The dashboard and environment setup steps are in the README. Milestone 2B will add profile, preference, subject, exam and topic persistence, RLS and persistent onboarding after separate approval. No database migration was applied.
+
+Workspace verification passed ESLint, strict TypeScript, the Next.js production build, 12 Vitest tests and 28 Chromium Playwright tests. Browser coverage included the unconfigured demo and a local Auth API fixture for registration validation, email-link routing, password recovery, protected routes, sign-out and account switching. The owner subsequently configured the development project and verified live delivery and use of the default authentication emails.
+
+The default signup and recovery templates are supported on the Free tier. PKCE email links must open in the browser profile that initiated the flow. Custom SMTP is deferred. Configuration uses the project URL, publishable key and trusted application origin from the development environment. See the README for setup.
+
+## Milestone 2A.1 · Authentication interface refinement
+
+The owner verified delivery and use of the default Supabase authentication emails. The welcome page now pairs concise product copy and account actions with a labelled sample workspace. Sign-in, registration, recovery and feedback share a compact form layout and follow system appearance. The email callback, session management and separation between demo and personal workspaces retain the Milestone 2A implementation. Milestone 2B awaits separate approval.
+
+ESLint, strict TypeScript, 13 Vitest tests, 29 Chromium Playwright tests and the production build passed. Review captures cover 1440 × 900, 1024 × 768 and 390 × 844 in light and dark. Automated authentication checks used the local Auth API fixture without sending real emails.
+
+Milestones 2A and 2A.1 are accepted. Account identity and session handling are implemented. The personal workspace remains empty, with no persisted study preferences, subjects, exams or topics. Milestone 2B is the next stage and requires separate approval.
