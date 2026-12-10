@@ -150,4 +150,18 @@ The six-table migration and personal/demo boundaries were audited. Server-manage
 
 The owner confirmed successful hosted persistence, two-account isolation, read isolation, RLS on all six private tables, cross-account write protection, positive ownership controls and rollback and cleanup of temporary records. This closes the hosted verification gate. See the [security report](SECURITY_VERIFICATION.md) for the owner-confirmed results and separate automated evidence.
 
-Milestone 3A is next and awaits owner approval.
+## Milestone 3A · Server inference foundation complete
+
+The owner approved the server-side inference foundation. The OpenAI-compatible client supports bounded text and JSON Schema requests with Zod validation and mocked transport tests. No student-facing workflow calls the client yet.
+
+The owner approved exactly one live structured-output smoke attempt using a synthetic school-science glossary prompt and a 96-token completion cap. The configured model was `accounts/fireworks/models/glm-5p3-flash`. The connection was refused (`ECONNREFUSED`) before any HTTP response. The application returned `Inference failed (unavailable).` Automatic retries were disabled and no second attempt was made. No live JSON, Zod validation result, provider token usage or billable cost was available. Milestone 3A.1 diagnosed the transport failure and the subsequent live check passed.
+
+## Milestone 3A.1 · Inference connectivity and runtime
+
+Cloud Node.js v24.22.3 reproduced `ECONNREFUSED` for a public host and the Fireworks API when native proxy support was off. Enabling it before process startup restored public HTTPS (200) and reached the Fireworks model-list endpoint (401 without credentials). The Cloud proxy accepted both CONNECT tunnels and TLS verification passed.
+
+The Next.js launch commands and explicit smoke command now share a native proxy-aware startup path. The smoke command exercises the same server-only client and reports validated output and token usage. See [inference runtime and smoke test](INFERENCE.md). Milestone 3B remains unopened.
+
+Verification passed ESLint, strict TypeScript, 33 Vitest tests, 36 Playwright tests and the production build. Playwright used mocked Auth with disposable PostgreSQL and PostgREST. The standalone smoke command also passed with a mocked fetch that asserted one request, the 96-token cap and the inherited Node proxy setting. No authenticated inference was run during those automated checks.
+
+The separately approved live run of `npm run ai:smoke` passed on 11 December 2026. It made one request with retries disabled using a synthetic evaporation glossary prompt and the configured `accounts/fireworks/models/glm-5p3-flash` model. The result passed the Zod schema. Fireworks reported 37 input tokens, 0 cached input tokens, 81 output tokens and 118 tokens total. This completes Milestone 3A. Milestone 3B awaits owner approval.

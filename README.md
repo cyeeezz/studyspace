@@ -1,6 +1,6 @@
 # Studyspace
 
-Studyspace is a study workspace prototype for organising subjects, exploring how topics connect, and practising with notes, flashcards and quizzes. The frontend prototype and Milestones 2A through 2C are accepted. Studyspace offers a self-contained browser-local demo alongside Supabase authentication and a separate personal workspace.
+Studyspace is a study workspace prototype for organising subjects, exploring how topics connect, and practising with notes, flashcards and quizzes. The frontend prototype and Milestones 2A through 2C are accepted. Milestone 3A completed the server inference foundation and its live structured-output check. Studyspace offers a self-contained browser-local demo alongside Supabase authentication and a separate personal workspace.
 
 ## What you can try
 
@@ -37,6 +37,8 @@ npm run test:e2e
 ```
 
 In Codex Cloud, when system Chromium is available, run `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium npm run test:e2e` instead of installing a browser. Playwright uses port 3000 and can reuse a running Studyspace server.
+
+For server inference configuration and the opt-in smoke command, see [inference runtime and smoke test](docs/INFERENCE.md). The routine checks above use no live inference.
 
 ## Demo data and next milestones
 
