@@ -1,8 +1,10 @@
 # Studyspace
 
-Studyspace is a study workspace prototype for organising subjects, exploring how topics connect, and practising with notes, flashcards and quizzes. The accepted Milestone 1 frontend runs as a self-contained demo with sample content.
+Studyspace is a study workspace prototype for organising subjects, exploring how topics connect, and practising with notes, flashcards and quizzes. Milestone 1 is complete. The accepted frontend runs as a self-contained browser-local demo with sample content.
 
 ## What you can try
+
+The five main pages share the coral navigation and support light and dark appearance. Sample resources span Biology, Mathematics, Physics, Computer Science and Psychology. New subjects without resources show an empty state.
 
 - **Home and Calendar** show scheduled study tasks and exams, with guided study links and a sample rescheduling flow.
 - **Study** supports guided sessions and free study. Review notes, rate flashcards, submit a quiz and finish assigned activities.
@@ -40,4 +42,4 @@ In Codex Cloud, when system Chromium is available, run `PLAYWRIGHT_CHROMIUM_EXEC
 
 Progress, subject edits, graph positions, settings and quiz drafts are stored in this browser’s local storage. They survive a refresh in the same browser and origin. **Profile → Reset demo changes** restores the sample data. The demo uses a fixed study date and a finite question bank. Exam answer keys ship in the browser bundle, and written marks are self-assessed. Sample document selections do not process files. Scheduling and historical mastery examples are illustrative.
 
-Account authentication, private data storage, document processing, secure assessment delivery and adaptive scheduling are future milestones. See the [development plan](docs/DEVELOPMENT_PLAN.md), [architecture](docs/ARCHITECTURE.md) and [database schema](docs/DATABASE_SCHEMA.md). The environment template contains empty placeholders for later integrations.
+Milestone 2 is the next stage and covers authentication and private subject storage. Document processing, secure assessment delivery and adaptive scheduling are later milestones. See the [development plan](docs/DEVELOPMENT_PLAN.md), [architecture](docs/ARCHITECTURE.md) and [database schema](docs/DATABASE_SCHEMA.md). The environment template contains empty placeholders for later integrations.
