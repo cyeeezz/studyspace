@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { BookOpen } from 'lucide-react';
+import { PersonalMaterials } from '@/components/personal/materials';
 import { ExamFields } from '@/components/personal/fields';
 import { SetupFrame } from '@/components/setup-frame';
 import { PersonalForm } from '@/components/personal/form';
@@ -37,6 +38,8 @@ export default async function PersonalSetup({ searchParams }: { searchParams: Pr
       {stage === 3 && !review && <>
         {subject ? <div className={`reading row setup-subject-preview tone-${subject.colour}`}><span className="subject-icon"><BookOpen size={18} aria-hidden="true" /></span><strong>{subject.name}</strong><Link className="text-link" href={`/account/subjects?subject=${subject.id}`}>Manage</Link></div> : <FirstSubjectFields />}
         {subject && <>
+          <PersonalMaterials subject={subject.id} name={subject.name} compact />
+          <p className="quiet">You can analyse your notes later from your subject’s Materials section.</p>
           <details className="personal-edit setup-optional"><summary>Add an upcoming exam</summary>
             <ExamFields subject={subject.id} setup />
             {exams.length > 0 && <ul className="setup-saved">{exams.map(exam => <li key={exam.id}>{exam.title} · {examLabel(exam.exam_date)}</li>)}</ul>}

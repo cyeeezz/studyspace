@@ -1,0 +1,31 @@
+.materials-content { min-width: 0; }
+.materials-drop { display: flex; gap: 14px; align-items: flex-start; border: 1px dashed var(--border); border-radius: 16px; background: var(--subtle); padding: 18px; }
+.materials-drop[data-dragging="true"] { border-color: var(--accent, currentColor); outline: 2px solid var(--accent, currentColor); }
+.materials-drop-copy { min-width: 0; gap: 8px; }
+.materials-upload-icon { display: grid; place-items: center; width: 38px; height: 38px; flex: 0 0 38px; border-radius: 12px; background: var(--surface); }
+.material-list { display: grid; gap: 8px; }
+.material-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 12px; border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+.material-icon { margin-top: 3px; }
+.material-row-main { display: grid; gap: 4px; overflow-wrap: anywhere; }
+.material-row-main small { color: var(--muted); }
+.material-status { justify-self: start; border: 1px solid var(--border); border-radius: 20px; padding: 2px 9px; font-size: .78rem; background: var(--subtle); }
+.material-status[data-state="ready"] { border-color: currentColor; }
+.material-error { line-height: 1.45; }
+.material-actions { position: relative; }
+.material-actions summary { display: grid; place-items: center; width: 42px; height: 42px; cursor: pointer; border-radius: 10px; border: 1px solid var(--border); }
+.material-actions summary::-webkit-details-marker { display: none; }
+.material-actions > div { position: absolute; right: 0; z-index: 4; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px; min-width: 168px; box-shadow: 0 8px 22px #0002; }
+.material-preview pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 42vh; overflow: auto; margin: 0; padding: 14px; border-radius: 12px; background: var(--subtle); font: inherit; line-height: 1.6; }
+.material-preview { min-width: 0; }
+@media (max-width: 450px) {
+  .materials-drop { padding: 12px; gap: 8px; }
+  .materials-upload-icon { width: 30px; height: 30px; flex-basis: 30px; }
+}
+.material-analysis > summary { display: flex; align-items: center; gap: 8px; }
+.review-selection { border: 1px solid var(--border); border-radius: 12px; padding: 12px; min-width: 0; }
+.review-check { justify-content: flex-start; }
+.review-check input { width: auto; min-height: auto; flex: 0 0 auto; }
+.review-check span, .review-check strong { overflow-wrap: anywhere; }
+.review-passage { white-space: pre-wrap; max-height: 180px; overflow: auto; overflow-wrap: anywhere; }
+.review-edge { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.topic-review .reading { min-width: 0; }

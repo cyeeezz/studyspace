@@ -14,6 +14,7 @@ export default async function PersonalStudy({ searchParams }: { searchParams: Pr
     <div className="dashboard"><section className="card stack"><h2>Learning resources</h2>
       {topic && <div className="reading stack"><h3>{topic.title}</h3>{topic.summary && <p>{topic.summary}</p>}{topic.objectives && <p>{topic.objectives}</p>}</div>}
       <State>{topic ? 'No notes, flashcards or quizzes for this topic yet.' : 'Choose a topic to see its details and available resources.'}</State>
+    {subject && <Link className="text-link" href={`/account/subjects?subject=${subject.id}#materials`}>Add or manage learning materials</Link>}
     <p className="quiet">A personal diagnostic will become available when this workspace has assessment resources.</p></section><aside className="card stack"><h2>Subjects</h2>
       {data.subjects.map(item => <Link key={item.id} className={`button ${subject?.id === item.id ? 'primary' : ''}`} href={`/account/study?subject=${item.id}`}>{item.name}</Link>)}
       {!data.subjects.length && <State>No personal subjects yet.</State>}

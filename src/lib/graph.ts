@@ -5,6 +5,7 @@ export type Topic = {
   id: string;
   title: string;
   lessonKey?: string;
+  sources?: { id: string; title: string; location: string; href?: string }[];
   summary: string;
   subtopics: string[];
   mastery: number | null;

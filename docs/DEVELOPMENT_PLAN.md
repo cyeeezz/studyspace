@@ -165,3 +165,21 @@ The Next.js launch commands and explicit smoke command now share a native proxy-
 Verification passed ESLint, strict TypeScript, 33 Vitest tests, 36 Playwright tests and the production build. Playwright used mocked Auth with disposable PostgreSQL and PostgREST. The standalone smoke command also passed with a mocked fetch that asserted one request, the 96-token cap and the inherited Node proxy setting. No authenticated inference was run during those automated checks.
 
 The separately approved live run of `npm run ai:smoke` passed on 11 December 2026. It made one request with retries disabled using a synthetic evaporation glossary prompt and the configured `accounts/fireworks/models/glm-5p3-flash` model. The result passed the Zod schema. Fireworks reported 37 input tokens, 0 cached input tokens, 81 output tokens and 118 tokens total. This completes Milestone 3A. Milestone 3B awaits owner approval.
+
+## Milestone 3B · Private learning materials
+
+Digital-text PDF, UTF-8 TXT and pasted-text preparation are implemented. Subjects, Study and optional onboarding share the private Materials workflow. The new migration adds documents, chunks and the private Storage bucket with tenant policies. The owner reported applying the hosted migration and successfully testing authenticated upload and text extraction. Hosted tenant isolation, anonymous denial and deletion cleanup remain open before the GitHub backup. See [materials setup, limits and source processing](MATERIALS.md). No topic extraction or inference is part of this milestone.
+
+The closeout rerun passed ESLint, strict TypeScript, 38 Vitest tests, 38 Playwright tests, the production build and the disposable PostgreSQL policy rehearsal. Playwright used synthetic Auth and a Storage HTTP fixture with PostgreSQL/PostgREST for metadata and chunk persistence. No hosted migration or paid inference ran.
+
+## Milestone 3C · Source-grounded topic review
+
+Topic analysis uses explicitly selected ready materials, bounded server-side inference and source-validated, persistent drafts. Students curate topics and relationships before an atomic confirmation updates the existing map. See the [3C implementation, hosted migration and controlled live test](TOPIC_ANALYSIS.md). Live inference and hosted migration application await approval. Milestone 4 remains unopened.
+
+Final local verification passed ESLint, strict TypeScript, 41 Vitest tests, 40 Playwright tests, the production build and disposable PostgreSQL policy and atomicity checks. Browser tests used mocked Auth, Storage HTTP and inference with disposable PostgreSQL/PostgREST. The Cloud preview has live analysis disabled.
+
+### Milestone 3C · Hosted prerequisites
+
+The hosted read-only PostgREST probe returned `PGRST205` for both topic analysis tables. The separate generation pause remains intentional pending live-test approval. The UI distinguishes missing database setup, access denial, temporary history errors and an empty history. See [the read-only migration inventory](TOPIC_ANALYSIS.md#verify-tables-rls-and-functions-together).
+
+The separately approved hosted 3C trial passed with one synthetic analysis. The source-validated draft produced three suggestions and two proposed relationships. Two edited or selected topics and one relationship were confirmed, and the map and history persisted after refresh. See the [hosted verification result](TOPIC_ANALYSIS.md#hosted-controlled-verification-result). No further inference is approved.

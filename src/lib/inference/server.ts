@@ -38,11 +38,19 @@ export class InferenceError extends Error {
   }
 }
 
-export function createInferenceClient() {
-  const configuration = configurationSchema.safeParse({
+function readInferenceConfiguration() {
+  return configurationSchema.safeParse({
     apiKey: process.env.FIREWORKS_API_KEY,
     model: process.env.FIREWORKS_MODEL,
   });
+}
+
+export function inferenceConfigured() {
+  return readInferenceConfiguration().success;
+}
+
+export function createInferenceClient() {
+  const configuration = readInferenceConfiguration();
   if (!configuration.success) throw new InferenceError("configuration");
 
   const { apiKey, model } = configuration.data;

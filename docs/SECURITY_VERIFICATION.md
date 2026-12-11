@@ -58,4 +58,18 @@ Final backup verification passed ESLint, strict TypeScript, all 20 Vitest tests,
 
 ## Remaining limitations
 
-Hosted infrastructure logging was outside the review. Personal learning content, uploads, storage policies, inference and planning remain future work. The deferred exam uniqueness decision remains as described above.
+Hosted infrastructure logging was outside the review. The accepted Milestone 2C hosted checks cover the original workspace schema. The 3B document and Storage migration requires separate hosted verification. The deferred exam uniqueness decision remains as described above.
+
+## Milestone 3B · Document isolation
+
+The owner reported applying the migration and manually confirming real upload and text extraction in their authenticated hosted workspace. The owner's policy screenshot shows the four named table policies and three named Storage policies. The screenshot does not independently establish the RLS enable flags, bucket privacy settings or runtime tenant isolation.
+
+The disposable PostgreSQL rehearsal used two synthetic authenticated users and an anonymous role. It checked positive ownership, rejection of foreign subject and object references, denied cross-account reads and changes, lease and chunk integrity, and deletion with dependent chunk cleanup. Playwright exercised the private workspace workflow with mocked Auth and Storage HTTP and actual metadata/chunk persistence via disposable PostgreSQL/PostgREST.
+
+The source review found no raw document logging in the Materials route, data layer or parser worker. The worker's output streams are discarded. The server-only data layer uses the signed-in user's Supabase client, and Materials responses opt out of shared caching. Hosted provider logs were outside this review.
+
+Hosted RLS and bucket configuration confirmation, two-account read/download/delete denial, anonymous denial, and successful deletion and cleanup of a synthetic file remain outstanding. The [hosted checklist](MATERIALS.md#remaining-hosted-security-checks) uses separate ordinary sessions and test-only records. The GitHub backup is gated on those results.
+
+## Milestone 3C · Topic analysis
+
+The analysis migration was rehearsed with two disposable authenticated identities and an anonymous role. Owner-scoped reservation and citation access, concurrent and duplicate reservation behaviour, cooldown, blocked foreign subject/chunk selection, atomic cycle rejection, idempotent confirmation, and preservation of manually edited topic positions passed. This is disposable database evidence. Hosted 3C migration and live inference remain pending.

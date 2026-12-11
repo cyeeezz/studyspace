@@ -2,14 +2,18 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { expect, test } from '@playwright/test';
+import { samplePdf } from './fixtures/material-pdf';
 
 const app = 'http://127.0.0.1:3105';
 const auth = 'http://127.0.0.1:3106';
 const localDatabase = process.env.STUDYSPACE_TEST_POSTGREST === '1';
 const database = 'http://127.0.0.1:3118';
 let databaseUnavailable = false;
+let analysisHistoryError: 'PGRST205' | '42501' | null = null;
 let rejectPersonalWrites = false;
 let emailLimitRequests = 0;
+let failMaterialDownload = false;
+const materialObjects = new Map<string, Buffer>();
 const accounts = [
   { id: '68a9f953-466d-420f-ac99-dd4496631221', email: 'first@example.test' },
   { id: '10f5f5a7-ef32-465c-b90b-b654eb8143cc', email: 'second@example.test' },
@@ -31,16 +35,54 @@ const confirmationLink = (kind: 'signup' | 'recover') => auth + '/auth/v1/verify
 const provider = createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', auth);
   const path = url.pathname;
-  let raw = '';
-  for await (const data of request) raw += data;
-  const payload = JSON.parse(raw || '{}');
+  const incoming: Buffer[] = [];
+  for await (const data of request) incoming.push(Buffer.from(data));
+  const bytes = Buffer.concat(incoming);
+  const raw = bytes.toString('utf8');
   const token = request.headers.authorization?.split(' ')[1];
   const claims = token?.includes('.') ? JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()) : {};
   const identity = accounts.find(account => claims.sub === account.id);
   function reply(status: number, body: object) {
     response.writeHead(status, { 'content-type': 'application/json', 'x-supabase-api-version': '2024-01-01' }).end(JSON.stringify(body));
   }
+  const storagePrefix = '/storage/v1/object/study-materials';
+  if (path === storagePrefix || path.startsWith(storagePrefix + '/')) {
+    if (!identity) return reply(401, {});
+    const key = path.slice(storagePrefix.length + 1);
+    const owned = (name: string) => name.startsWith(identity.id + '/');
+    if (request.method === 'POST' && owned(key)) {
+      if (materialObjects.has(key)) return reply(409, { message: 'Fixture duplicate' });
+      const body = new Request(auth, {
+        method: 'POST', headers: { 'Content-Type': request.headers['content-type'] ?? '' }, body: new Uint8Array(bytes),
+      });
+      const form = await body.formData();
+      const file = [...form.values()].find(value => typeof value !== 'string');
+      if (!(file instanceof Blob)) return reply(400, {});
+      materialObjects.set(key, Buffer.from(await file.arrayBuffer()));
+      return reply(200, { Key: 'study-materials/' + key, Id: randomUUID() });
+    }
+    if (request.method === 'GET' && owned(key)) {
+      if (failMaterialDownload) {
+        failMaterialDownload = false;
+        return reply(503, { message: 'Fixture download unavailable' });
+      }
+      const value = materialObjects.get(key);
+      if (!value) return reply(404, {});
+      response.writeHead(200, { 'Content-Type': 'application/octet-stream' }).end(value);
+      return;
+    }
+    if (request.method === 'DELETE' && path === storagePrefix) {
+      const names = JSON.parse(raw).prefixes as string[];
+      names.filter(owned).forEach(name => materialObjects.delete(name));
+      return response.writeHead(200, { 'content-type': 'application/json' }).end('[]');
+    }
+    return reply(403, {});
+  }
+  const payload = JSON.parse(raw || '{}');
   if (path.startsWith('/rest/v1/')) {
+    if (path === '/rest/v1/topic_analysis_runs' && analysisHistoryError) {
+      return reply(analysisHistoryError === '42501' ? 403 : 404, { code: analysisHistoryError, message: 'Private fixture database detail' });
+    }
     if (rejectPersonalWrites && request.method !== 'GET') return reply(403, { code: 'fixture_write_rejected' });
     if (databaseUnavailable) return reply(404, { code: 'fixture_unavailable' });
     if (!localDatabase) return reply(200, []);
@@ -121,8 +163,13 @@ test.describe('account flows with a local Auth API fixture', () => {
 
   test.beforeAll(async () => {
     await new Promise<void>((resolve, reject) => provider.once('error', reject).listen(3106, '127.0.0.1', resolve));
-    server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', '3105'], {
-      env: { ...process.env, NEXT_PUBLIC_SUPABASE_URL: auth, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_fixture', STUDYSPACE_AUTH_ORIGIN: app },
+    server = spawn(process.execPath, ['scripts/server-runtime.mjs', 'start', '-H', '127.0.0.1', '-p', '3105'], {
+      env: {
+        ...process.env, NEXT_PUBLIC_SUPABASE_URL: auth, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_fixture', STUDYSPACE_AUTH_ORIGIN: app,
+        STUDYSPACE_TOPIC_ANALYSIS_ENABLED: process.env.STUDYSPACE_TEST_ANALYSIS === '1' ? '1' : '',
+        FIREWORKS_API_KEY: 'fixture-topic-analysis-key', FIREWORKS_MODEL: 'accounts/fixture/models/topic-analysis',
+        ...(process.env.STUDYSPACE_TEST_ANALYSIS === '1' ? { NODE_OPTIONS: '--import=./tests/fixtures/analysis-fetch.mjs' } : {}),
+      },
       stdio: 'ignore',
     });
     await expect.poll(async () => (await fetch(app + '/welcome').catch(() => null))?.status, { timeout: 25_000 }).toBe(200);
@@ -392,6 +439,9 @@ test.describe('account flows with a local Auth API fixture', () => {
     await page.getByRole('button', { name: 'Save subject' }).click();
     await expect(page.getByRole('link', { name: 'Manage', exact: true })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Subject name' })).toHaveCount(0);
+    await page.getByText('Import your notes', { exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Browse files', exact: true })).toBeVisible();
+    await page.getByText('Import your notes', { exact: true }).click();
     await page.getByText('Add an upcoming exam', { exact: true }).click();
     for (const [title, date, label] of [['Paper one', '2026-12-11', '11 Dec 2026'], ['Paper two', '2026-12-12', '12 Dec 2026']]) {
       await page.getByLabel('Exam title').fill(title);
@@ -592,6 +642,224 @@ test.describe('account flows with a local Auth API fixture', () => {
     await expect(page.getByText(/40 minutes available weekly/)).toBeVisible();
     await page.getByRole('button', { name: 'Enter Studyspace' }).click();
     await expect(page.getByText('Your workspace is empty')).toBeVisible();
+  });
+
+  test('manages private materials with page references, retry, deduplication and account isolation', async ({ page, browser, request }) => {
+    test.skip(!localDatabase, 'Requires disposable PostgreSQL/PostgREST and the Storage HTTP fixture.');
+    test.setTimeout(90_000);
+    const signIn = async (target: typeof page, email: string) => {
+      await target.goto(app + '/login');
+      await target.getByLabel('Email address').fill(email);
+      await target.getByLabel('Password', { exact: true }).fill('password-test');
+      await target.getByRole('button', { name: 'Sign in' }).click();
+      await expect(target).toHaveURL(app + '/account');
+    };
+    await signIn(page, accounts[0].email);
+    await page.goto(app + '/account/subjects');
+    const create = page.locator('aside').filter({ hasText: 'Create a subject' });
+    await create.getByLabel('Subject name').fill('Materials laboratory');
+    await create.getByRole('button', { name: 'Create subject' }).click();
+    const subjectLink = page.getByRole('link', { name: 'Materials laboratory', exact: true });
+    await expect(subjectLink).toBeVisible();
+    const subjectUrl = new URL((await subjectLink.getAttribute('href'))!, app);
+    const subject = subjectUrl.searchParams.get('subject');
+    await page.goto(subjectUrl.href + '#materials');
+    expect(subject).toBeTruthy();
+    const endpoint = app + '/account/materials/api?subject=' + subject;
+    expect((await request.get(endpoint)).status()).toBe(401);
+    const section = page.locator('#materials');
+    await expect(section.getByText('No materials saved for Materials laboratory yet.')).toBeVisible();
+
+    const files = section.getByLabel('Browse learning material files');
+    const pdf = { name: 'Water cycle.pdf', mimeType: 'application/pdf', buffer: samplePdf([
+      'Water evaporates from the surface of a liquid.',
+      'Condensation forms droplets as water vapour cools.',
+    ]) };
+    const txt = { name: 'Lab notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Lab notes\n\nWater evaporates.') };
+    await files.setInputFiles([pdf, txt]);
+    await expect(section.getByText('Ready for analysis')).toHaveCount(2);
+    await files.setInputFiles(pdf);
+    await expect(section.getByText('An existing copy was reused.')).toBeVisible();
+    await expect(section.getByText('Ready for analysis')).toHaveCount(2);
+
+    await section.getByRole('button', { name: 'Paste text' }).click();
+    const paste = page.getByRole('dialog');
+    await paste.getByLabel('Title').fill('Pasted glossary');
+    await paste.getByLabel('Study text').fill('Evaporation\n\nA liquid changes into a gas at its surface.');
+    if (process.env.MATERIAL_SCREENSHOTS) await paste.screenshot({ path: process.env.MATERIAL_SCREENSHOTS + '/paste.png' });
+    await paste.getByRole('button', { name: 'Save and prepare text' }).click();
+    await expect(section.getByText('Ready for analysis')).toHaveCount(3);
+
+    const bad = { name: 'Scanned.pdf', mimeType: 'application/pdf', buffer: samplePdf([null]) };
+    await files.setInputFiles(bad);
+    await expect(section.getByText('Unsupported or insufficient text')).toBeVisible();
+    await expect(section.getByText(/OCR is unavailable/)).toBeVisible();
+    const wrong = await page.request.post(endpoint + '&action=upload', {
+      headers: { Origin: app, 'Content-Type': 'image/png', 'X-Material-Name': 'Wrong.txt' }, data: 'Looks like text.',
+    });
+    expect(wrong.status()).toBe(415);
+    const oversized = await page.request.post(endpoint + '&action=upload', {
+      headers: { Origin: app, 'Content-Type': 'text/plain', 'X-Material-Name': 'Large.txt' }, data: Buffer.alloc(3145729, 65),
+    });
+    expect(oversized.status()).toBe(413);
+
+    failMaterialDownload = true;
+    await files.setInputFiles({ ...txt, name: 'Recoverable.txt', buffer: Buffer.from('A second laboratory example.') });
+    const recoverable = section.getByRole('listitem').filter({ hasText: 'Recoverable.txt' });
+    await expect(recoverable.getByText('Processing failed')).toBeVisible();
+    if (process.env.MATERIAL_SCREENSHOTS) await section.screenshot({ path: process.env.MATERIAL_SCREENSHOTS + '/states.png' });
+    await recoverable.locator('summary').click();
+    await recoverable.getByRole('button', { name: 'Retry extraction' }).click();
+    await expect(recoverable.getByText('Ready for analysis')).toBeVisible();
+    await page.reload();
+    await expect(section.getByText('Ready for analysis')).toHaveCount(4);
+    if (process.env.MATERIAL_SCREENSHOTS) await section.screenshot({ path: process.env.MATERIAL_SCREENSHOTS + '/materials.png' });
+
+    const row = section.getByRole('listitem').filter({ hasText: 'Water cycle.pdf' });
+    await row.locator('summary').click();
+    await row.getByRole('button', { name: 'View extracted text' }).click();
+    const preview = page.getByRole('dialog');
+    await expect(preview.getByText('Page 1')).toBeVisible();
+    await preview.getByRole('button', { name: 'Next' }).click();
+    await expect(preview.getByText('Page 2')).toBeVisible();
+    await expect(preview.getByText(/Condensation forms droplets/)).toBeVisible();
+    if (process.env.MATERIAL_SCREENSHOTS) await preview.screenshot({ path: process.env.MATERIAL_SCREENSHOTS + '/preview.png' });
+    await page.keyboard.press('Escape');
+    const link = await row.getByRole('link', { name: 'Download original', includeHidden: true }).getAttribute('href');
+    const original = await page.request.get(new URL(link!, app).href);
+    expect(original.status()).toBe(200);
+    expect(original.headers()['content-disposition']).toContain('attachment');
+    expect(await original.body()).toEqual(pdf.buffer);
+    const other = await browser.newPage();
+    try {
+      await signIn(other, accounts[1].email);
+      expect((await other.request.get(new URL(link!, app).href)).status()).toBe(404);
+    } finally { await other.close(); }
+
+    await row.getByRole('button', { name: 'Rename', exact: true }).click();
+    await page.getByRole('dialog').getByLabel('Title').fill('Oceans and rainfall');
+    await page.getByRole('button', { name: 'Save title' }).click();
+    const renamed = section.getByRole('listitem').filter({ hasText: 'Oceans and rainfall' });
+    await expect(renamed).toBeVisible();
+    if ((await renamed.locator('details').getAttribute('open')) === null) await renamed.locator('summary').click();
+    await renamed.getByRole('button', { name: 'Delete material' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete material' }).click();
+    await expect(renamed).toHaveCount(0);
+    expect((await page.request.get(new URL(link!, app).href)).status()).toBe(404);
+    expect([...materialObjects.values()].some(bytes => bytes.equals(pdf.buffer))).toBe(false);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(section.getByRole('button', { name: 'Browse files' })).toBeVisible();
+    expect(await section.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    if (process.env.MATERIAL_SCREENSHOTS) await section.screenshot({ path: process.env.MATERIAL_SCREENSHOTS + '/materials-mobile.png' });
+  });
+
+  test('reviews a mocked multi-document analysis and confirms it into the personal map', async ({ page, browser }) => {
+    test.skip(!localDatabase || process.env.STUDYSPACE_TEST_ANALYSIS !== '1', 'Requires the disposable database and mocked inference fixture.');
+    test.setTimeout(65_000);
+    async function signIn(target: typeof page, email: string) {
+      await target.goto(app + '/login');
+      await target.getByLabel('Email address').fill(email);
+      await target.getByLabel('Password', { exact: true }).fill('password-test');
+      await target.getByRole('button', { name: 'Sign in' }).click();
+      await expect(target).toHaveURL(app + '/account');
+    }
+    await signIn(page, accounts[0].email);
+    await page.goto(app + '/account/subjects');
+    const create = page.locator('aside').filter({ hasText: 'Create a subject' });
+    await create.getByLabel('Subject name').fill('Water cycle review');
+    await create.getByRole('button', { name: 'Create subject' }).click();
+    const subjectLink = page.getByRole('link', { name: 'Water cycle review', exact: true });
+    await expect(subjectLink).toBeVisible();
+    const url = new URL((await subjectLink.getAttribute('href'))!, app);
+    const subject = url.searchParams.get('subject');
+    const headers = { Authorization: 'Bearer ' + session(accounts[0]).access_token };
+    const manual = await page.request.post(auth + '/rest/v1/topics', {
+      headers: { ...headers, Prefer: 'return=representation' }, data: {
+        subject_id: subject, title: 'Evaporation basics', summary: 'My manual explanation',
+      },
+    });
+    expect(manual.status()).toBe(201);
+    const [original] = await manual.json();
+    expect((await page.request.patch(auth + '/rest/v1/topics?id=eq.' + original.id, {
+      headers, data: { position_x: 420, position_y: 260 },
+    })).ok()).toBe(true);
+    await page.goto(url.href + '#materials');
+    const documents = page.locator('#materials');
+    await expect(documents.getByText('No materials saved for Water cycle review yet.')).toBeVisible();
+    await documents.getByLabel('Browse learning material files').setInputFiles([
+      { name: 'Evaporation.txt', mimeType: 'text/plain', buffer: Buffer.from('Evaporation happens at the surface of a liquid.') },
+      { name: 'Rainfall.txt', mimeType: 'text/plain', buffer: Buffer.from('Rainfall happens when water droplets fall from clouds.') },
+    ]);
+    await expect(documents.getByText('Ready for analysis')).toHaveCount(2);
+    analysisHistoryError = 'PGRST205';
+    await page.getByText('Analyse materials', { exact: true }).click();
+    const analysis = page.locator('.material-analysis');
+    try {
+      await expect(analysis.getByRole('alert')).toContainText('topic analysis database setup is missing');
+      await expect(analysis.getByRole('button', { name: 'Analyse selected materials' })).toBeDisabled();
+      analysisHistoryError = '42501';
+      await analysis.getByRole('button', { name: 'Retry loading history' }).click();
+      await expect(analysis.getByRole('alert')).toContainText('This session cannot access topic analysis records.');
+      await expect(analysis.getByText('Private fixture database detail')).toHaveCount(0);
+    } finally {
+      analysisHistoryError = null;
+    }
+    await analysis.getByRole('button', { name: 'Retry loading history' }).click();
+    await expect(analysis.getByText('No analyses yet. Your saved reviews will appear here.')).toBeVisible();
+    await analysis.getByRole('checkbox', { name: 'Evaporation.txt' }).check();
+    await analysis.getByRole('checkbox', { name: 'Rainfall.txt' }).check();
+    const screenshots = process.env.ANALYSIS_SCREENSHOTS;
+    const captureStyle = '.workspace { height: auto !important; min-height: 100vh; overflow: visible !important } .scroll-area { overflow: visible !important }';
+    if (screenshots) await analysis.screenshot({ path: screenshots + '/selection.png', style: captureStyle });
+    await analysis.getByRole('button', { name: 'Analyse selected materials' }).click();
+    await expect(analysis.getByText('2 suggested topics from 2 documents')).toBeVisible();
+    expect(await analysis.getByText('Possible match', { exact: false }).count()).toBe(1);
+    if (screenshots) {
+      await analysis.locator('.topic-review').screenshot({ path: screenshots + '/review.png', style: captureStyle });
+      const desktop = page.viewportSize()!;
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(analysis.locator('.topic-review')).toBeVisible();
+      expect(await analysis.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+      await analysis.locator('.topic-review').screenshot({ path: screenshots + '/review-mobile.png', style: captureStyle });
+      await page.setViewportSize(desktop);
+    }
+
+    const runsResponse = await page.request.get(app + '/account/materials/analysis?subject=' + subject);
+    const { runs } = await runsResponse.json();
+    expect(runs).toHaveLength(1);
+    const materialResponse = await page.request.get(app + '/account/materials/api?subject=' + subject);
+    const { documents: analyzedDocuments } = await materialResponse.json();
+    const reused = await page.request.post(app + '/account/materials/analysis?subject=' + subject + '&action=analyse', {
+      headers: { Origin: app }, data: { documents: analyzedDocuments.map((item: { id: string }) => item.id), repeat: false },
+    });
+    expect(reused.status()).toBe(200);
+    expect(await reused.json()).toEqual({ id: runs[0].id });
+    const other = await browser.newPage();
+    try {
+      await signIn(other, accounts[1].email);
+      expect((await other.request.get(app + '/account/materials/analysis?subject=' + subject + '&run=' + runs[0].id)).status()).toBe(404);
+    } finally { await other.close(); }
+
+    await page.reload();
+    await page.getByText('Analyse materials', { exact: true }).click();
+    await analysis.getByRole('button', { name: 'Open review' }).click();
+    await analysis.getByText('Edit suggestion or merge', { exact: true }).last().click();
+    await analysis.getByLabel('Edit title for Rainfall formation').fill('Rainfall and clouds');
+    await analysis.getByText('Suggested relationships (1)').click();
+    await expect(analysis.getByText('Both describe the water cycle.')).toBeVisible();
+    if (screenshots) await analysis.getByText('Suggested relationships (1)').locator('..').screenshot({ path: screenshots + '/relationships.png', style: captureStyle });
+    await analysis.getByRole('button', { name: 'Confirm selected topics' }).click();
+    await expect(analysis.getByText('Confirmed · 2 documents')).toBeVisible();
+    const map = page.locator('#knowledge-map');
+    await expect(map.getByText('Rainfall and clouds', { exact: true })).toBeVisible();
+    if (screenshots) await map.screenshot({ path: screenshots + '/knowledge-map.png', style: captureStyle });
+    await map.getByRole('button', { name: 'List', exact: true }).click();
+    await map.getByRole('button', { name: 'Rainfall and clouds' }).click();
+    await expect(map.getByRole('link', { name: 'Rainfall.txt · Section 1' })).toBeVisible();
+    const stored = await page.request.get(auth + '/rest/v1/topics?id=eq.' + original.id, { headers });
+    const [retained] = await stored.json();
+    expect(retained).toMatchObject({ summary: 'My manual explanation', position_x: 420, position_y: 260 });
+
   });
 
 });

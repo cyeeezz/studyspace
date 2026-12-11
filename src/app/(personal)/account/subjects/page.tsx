@@ -2,13 +2,15 @@ import Link from 'next/link';
 import { KnowledgeMap } from '@/components/knowledge-map';
 import { State, SubjectIcon } from '@/components/ui';
 import { ConfirmChange, ExamFields, SubjectFields, TopicFields } from '@/components/personal/fields';
+import { PersonalMaterials } from '@/components/personal/materials';
 import { PersonalForm } from '@/components/personal/form';
 import { examLabel, WorkspaceUnavailable } from '@/components/personal/workspace';
 import { movePersonalTopic, savePersonal } from '@/app/personal/actions';
-import { readWorkspace } from '@/lib/personal-data';
+import { analysisAvailability, readTopicCitations } from '@/lib/analysis/server';
+import { personalIdentity, readWorkspace } from '@/lib/personal-data';
 import type { SubjectGraph } from '@/lib/graph';
 
-export default async function PersonalSubjects({ searchParams }: { searchParams: Promise<{ subject?: string }> }) {
+export default async function PersonalSubjects({ searchParams }: { searchParams: Promise<{ subject?: string; material?: string }> }) {
   const [data, query] = await Promise.all([readWorkspace(), searchParams]);
   if (!data) return <WorkspaceUnavailable />;
   const subject = data.subjects.find(item => item.id === query.subject) ?? data.subjects[0];
@@ -16,11 +18,13 @@ export default async function PersonalSubjects({ searchParams }: { searchParams:
   const exams = data.exams.filter(item => item.subject_id === subject?.id);
   const edges = data.edges.filter(item => item.subject_id === subject?.id);
   const title = (id: string) => topics.find(item => item.id === id)?.title;
+  const identity = subject && topics.length ? await personalIdentity() : null;
+  const citations = identity && subject ? await readTopicCitations({ client: identity.client, owner: identity.user.id, subject: subject.id }, topics.map(topic => topic.id)) : {};
   const graph: SubjectGraph = {
     topics: topics.map((topic, index) => ({
       id: topic.id, title: topic.title, summary: topic.summary || 'No summary yet.',
       subtopics: topics.filter(child => child.parent_id === topic.id).map(child => child.title),
-      mastery: null, priority: 'Unrated', minutes: null,
+      mastery: null, priority: 'Unrated', minutes: null, sources: citations[topic.id],
       position: { x: topic.position_x ?? index % 2 * 252, y: topic.position_y ?? Math.floor(index / 2) * 117 + index % 2 * 35 },
     })),
     edges: edges.map(edge => ({ id: edge.id, source: edge.source_id, target: edge.target_id, kind: edge.kind })),
@@ -30,6 +34,7 @@ export default async function PersonalSubjects({ searchParams }: { searchParams:
     <div className="row wrap" aria-label="Choose subject">{data.subjects.map(item => <Link className={`button ${item.id === subject?.id ? 'primary' : ''}`} aria-current={item.id === subject?.id ? 'page' : undefined} key={item.id} href={`/account/subjects?subject=${item.id}`}>{item.name}</Link>)}</div>
     <div className="dashboard page-gap">
       {subject ? <section className="card stack" key={subject.id}><div className="row"><SubjectIcon subject={subject} /><h2>{subject.name}</h2></div>
+        <a className="text-link" href="#materials">Materials</a>
         <details className="personal-edit"><summary>Edit subject</summary><SubjectFields subject={subject} /></details>
         <ConfirmChange operation="archive" id={subject.id} label="Archive subject" />
         <h3>Exams</h3>
@@ -44,7 +49,7 @@ export default async function PersonalSubjects({ searchParams }: { searchParams:
       <aside className="card stack"><h2>Create a subject</h2><SubjectFields /></aside>
     </div>
     {subject && <div key={subject.id} className="stack page-gap">
-      <section className="card stack"><h2>Knowledge map</h2>
+      <section className="card stack" id="knowledge-map"><h2>Knowledge map</h2>
         <KnowledgeMap subject={{ ...subject, exam: '', mastery: null, topics: [] }} personal={{ graph, move: movePersonalTopic.bind(null, subject.id) }} />
       </section>
       <div className="dashboard">
@@ -67,9 +72,7 @@ export default async function PersonalSubjects({ searchParams }: { searchParams:
           </PersonalForm>}
         </section>
       </div>
-      <section className="card stack"><h2>Materials and study</h2><State>Uploads and generated learning resources are not available yet.</State>
-        <Link className="button" href={`/account/study?subject=${subject.id}`}>Open Study</Link>
-      </section>
+      <PersonalMaterials subject={subject.id} name={subject.name} topics={topics} initialMaterial={query.material} analysis={analysisAvailability()} />
     </div>}
   </>;
 }
