@@ -12,6 +12,7 @@ export function TopicReview({ run, draft, sources, existing, count, onConfirm, b
   const [error, setError] = useState('');
   const bySource = new Map(sources.map(source => [source.id, source]));
   const names = new Map(draft.topics.map(topic => [topic.key, topic.title]));
+  const parents = new Map(draft.edges.filter(edge => edge.kind === 'parent').map(edge => [edge.target, edge.source]));
   const relations = draft.edges.map((edge, index) => ({ ...edge, index }))
     .filter(edge => selected.includes(edge.source) && selected.includes(edge.target));
 
@@ -50,11 +51,14 @@ export function TopicReview({ run, draft, sources, existing, count, onConfirm, b
     {draft.topics.map((topic, index) => {
       const included = selected.includes(topic.key);
       const match = existing.find(item => item.id === topic.existing);
-      return <article className="reading stack" key={topic.key}>
+      const parent = parents.get(topic.key);
+      return <article className="reading stack" key={topic.key} style={parent ? { marginInlineStart: '1.25rem' } : undefined}>
         <label className="row review-check"><input type="checkbox" checked={included}
           onChange={() => setSelected(included ? selected.filter(key => key !== topic.key) : [...selected, topic.key])} />
           <strong>{topic.title}</strong></label>
+        {parent && names.has(parent) && <small>Subtopic of {names.get(parent)}</small>}
         <p>{topic.summary}</p>
+        {topic.concepts.length > 0 && <small>Key concepts · {topic.concepts.join(', ')}</small>}
         {match && <small>Possible match · {match.title}. Attach sources or create a separate topic.</small>}
         {topic.sources.map(id => {
           const source = bySource.get(id);
@@ -71,7 +75,6 @@ export function TopicReview({ run, draft, sources, existing, count, onConfirm, b
             <label>Topic title<input name={topic.key + '-title'} aria-label={`Edit title for ${topic.title}`} maxLength={80} defaultValue={topic.title} /></label>
             <label>Summary<textarea name={topic.key + '-summary'} maxLength={2000} defaultValue={topic.summary} /></label>
             <label>Learning objectives<textarea name={topic.key + '-objectives'} maxLength={2000} defaultValue={topic.objectives.join('\n')} /></label>
-            {topic.concepts.length > 0 && <small>Key concepts · {topic.concepts.join(', ')}</small>}
             {topic.difficulty !== null && <small>Suggested difficulty · {topic.difficulty} of 5</small>}
           </div>
         </details>

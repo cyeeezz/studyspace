@@ -16,7 +16,7 @@ The OpenAI-compatible SDK uses the existing Fireworks configuration and Cloud pr
 | Existing graph context | Up to 40 topic names and 40 edges |
 | Generated output | Up to 8 suggestions, 12 relationships and 2,800 completion tokens |
 | Requests | One inference request per analysis, zero automatic retries |
-| Persistent request budget | 3 reservations per account and 20 project-wide per rolling 24 hours, with a 60-second account cooldown |
+| Persistent request budget | 3 reservations per account (up to 10 for an account granted an allowance) and 20 project-wide per rolling 24 hours, with a 60-second account cooldown; `not_sent` reservations do not count |
 | Persistent concurrency | One active reservation per account and two project-wide |
 | Timing | 30-second provider timeout, 3-minute reservation expiry |
 
@@ -111,3 +111,7 @@ join public.subjects s on s.id = r.subject_id and s.owner_id = r.owner_id
 where s.name = '3C Water Cycle Trial'
 order by r.created_at desc limit 1;
 ```
+
+## Structure-aware analysis
+
+`src/lib/analysis/outline.ts` derives each document's section headings and page spans from its stored chunks, without a model. It ignores structural labels such as "Key points", page numbers and repeated headers or footers. Long PDFs are offered as page ranges made of whole sections; a page shared by two sections appears in both parts. Each request sends the outline with a status per section (`included`, `partial`, `later` for a section left to the next part, or `continues` for the tail of a section analysed earlier), labels every passage with its sections, and gives existing topics short labels with their parent and a brief summary. The instructions ask for one topic per genuine learning unit, author-stated objectives, concepts kept inside topics, and prerequisites only where the material states them. The selection hash uses `topics-v2`, so earlier results are kept and a new run produces a separate draft for review. See [analysis evaluation](ANALYSIS_EVALUATION.md).

@@ -9,6 +9,7 @@ globalThis.fetch = async (input, init) => {
   assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer fixture-topic-analysis-key');
   const request = JSON.parse(init.body);
   assert.equal(request.max_tokens, 2800);
+  assert.equal(request.reasoning_effort, 'low');
   assert.equal(request.response_format.type, 'json_schema');
   const envelope = JSON.parse(request.messages.find(message => message.role === 'user').content);
   assert.equal(envelope.sources.length, 2);

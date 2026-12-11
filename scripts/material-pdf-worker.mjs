@@ -1,13 +1,14 @@
 import { createRequire } from 'node:module';
-import { dirname, sep } from 'node:path';
+import { dirname } from 'node:path';
 import { parentPort, workerData } from 'node:worker_threads';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
-const packageDirectory = dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'));
+// PDF.js requires factory URLs ending in '/'; Node accepts forward slashes in Windows paths.
+const packageDirectory = dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json')).replaceAll('\\', '/');
 const task = getDocument({
-  cMapUrl: packageDirectory + sep + 'cmaps' + sep,
+  cMapUrl: packageDirectory + '/cmaps/',
   cMapPacked: true,
-  standardFontDataUrl: packageDirectory + sep + 'standard_fonts' + sep,
+  standardFontDataUrl: packageDirectory + '/standard_fonts/',
   data: workerData.bytes,
   stopAtErrors: true,
   disableFontFace: true,

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { permitsMaterialMutation } from '@/lib/materials/mutation-origin';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { MaterialsError, requireMaterialSubject } from '@/lib/materials/data';
-import { analyseMaterials, confirmAnalysis, listAnalyses, readAnalysis } from '@/lib/analysis/server';
+import { AnalysisLimitError, analyseMaterials, confirmAnalysis, listAnalyses, readAllowance, readAnalysis } from '@/lib/analysis/server';
 import { analysisRequestSchema, confirmationSchema } from '@/lib/analysis/model';
 
 export const runtime = 'nodejs';
@@ -49,7 +49,9 @@ async function handler(request: Request) {
     if (request.method === 'GET') {
       const run = url.searchParams.get('run');
       if (run && !z.uuid().safeParse(run).success) throw new MaterialsError(400, 'Choose a valid review.');
-      return Response.json(run ? await readAnalysis(context, run) : { runs: await listAnalyses(context) }, { headers });
+      if (run) return Response.json(await readAnalysis(context, run), { headers });
+      const [runs, allowance] = await Promise.all([listAnalyses(context), readAllowance(context)]);
+      return Response.json({ runs, allowance }, { headers });
     }
     const input = await readInput(request);
     if (url.searchParams.get('action') === 'confirm') {
@@ -63,8 +65,11 @@ async function handler(request: Request) {
     if (!parsed.success || new Set(parsed.data.documents).size !== parsed.data.documents.length) {
       throw new MaterialsError(400, 'Choose one to three distinct ready materials.');
     }
-    return Response.json(await analyseMaterials(context, parsed.data.documents, parsed.data.repeat), { headers });
+    return Response.json(await analyseMaterials(context, parsed.data.documents, parsed.data.repeat, parsed.data.pages), { headers });
   } catch (error) {
+    if (error instanceof AnalysisLimitError) {
+      return Response.json({ error: error.message, limit: error.reason, availableAt: error.availableAt }, { status: error.status, headers });
+    }
     if (error instanceof MaterialsError) return Response.json({ error: error.message }, { status: error.status, headers });
     return Response.json({ error: 'Topic analysis is temporarily unavailable.' }, { status: 503, headers });
   }

@@ -73,3 +73,21 @@ Hosted RLS and bucket configuration confirmation, two-account read/download/dele
 ## Milestone 3C · Topic analysis
 
 The analysis migration was rehearsed with two disposable authenticated identities and an anonymous role. Owner-scoped reservation and citation access, concurrent and duplicate reservation behaviour, cooldown, blocked foreign subject/chunk selection, atomic cycle rejection, idempotent confirmation, and preservation of manually edited topic positions passed. This is disposable database evidence. Hosted 3C migration and live inference remain pending.
+
+## Hosted checks on 11 December 2026
+
+Run against the hosted project from Windows localhost. "Automated" means read-only requests sent from the signed-in or cookie-less browser by Claude Code through the application routes; "Manual" means the owner's own observation.
+
+| Check | Method | Result |
+|---|---|---|
+| Account A and B subjects and materials stay separate | Manual (owner, both accounts) | Pass |
+| B requests A's materials list, passages, stored file and 3C analysis by ID | Automated (signed in as B) | Pass: HTTP 404, no content |
+| B requests A's passages and file inside B's own subject | Automated (signed in as B) | Pass: HTTP 404 `That material is unavailable.` |
+| B opens a saved analysis by ID | Automated (made-up run ID; A's real run ID was not used) | Pass: HTTP 404 |
+| Signed-out requests for A's materials, passages, file and analyses | Automated (no cookies) | Pass: HTTP 401 |
+| Analysis allowance table not readable or writable by users | Automated (disposable PostgreSQL) | Pass |
+| Development allowance applied to the owner account only | Automated (owner session reads limit 10) | Pass |
+
+These application-route probes exercise the hosted boundary, including RLS on the ordinary-role client; direct Storage API write denial remains covered by the disposable policy rehearsal.
+
+**Still outstanding (MATERIALS.md checklist):** step 1, the read-only RLS, policy and bucket inventory; step 3, the signed-out bare Storage URL check; step 4, cross-account deletion denial on a synthetic file; step 5, owner deletion with Storage object and table cleanup. Milestone 3 closes when these pass. The owner approved pushing the 3C/3D checkpoint to `handover/milestone-3c` before these checks.

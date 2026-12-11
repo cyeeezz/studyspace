@@ -31,7 +31,9 @@ Next.js App Router, strict TypeScript, React, Tailwind CSS, Lucide, React Flow a
 
 Milestones 1, 2 and 3A were verified previously. Milestone 3B real uploads and extraction were owner-confirmed on hosted Supabase. The owner applied the 3C migration and passed its verification. The 3C application live test **succeeded** with exactly one approved request of the synthetic water-cycle passage. Zod and source membership checks passed. Three topics and two proposed links persisted, and the saved review reopened without another inference. The trial edited a title and summary, excluded one suggestion, confirmed two topics and one edge, and verified the source link, Not assessed status and persistence after refresh. The Biology PDF was outside the test. Actual token counts were not obtained from the review UI. Use the read-only query in the [live verification record](TOPIC_ANALYSIS.md#hosted-controlled-verification-result) if needed.
 
-The temporary hosted subject **3C Water Cycle Trial** and its synthetic document, saved run, two confirmed topics and one edge remain for review. The trial started with an empty graph, so existing node position preservation was tested in the disposable suite rather than the live trial. Hosted two-account and signed-out checks for 3B Storage and 3C draft/source isolation remain acceptance work. The external Cloud preview returned gateway 401. Cloud desktop localhost worked during the trial, and the owner subsequently reported connection refused. Preview troubleshooting stopped at the owner's request. Neither issue implies a Supabase authentication defect.
+The temporary hosted subject **3C Water Cycle Trial** and its synthetic document, saved run, two confirmed topics and one edge remain for review.
+
+On 11 December 2026 the owner manually accepted **Milestones 3C and 3D** after reviewing live Biology analyses, the academic topic organisation and the knowledge map on Windows localhost. Two section-based page ranges of the Biology sample produced seven source-grounded topics with author-stated objectives, prerequisites stated by the notes and related links where the notes call a link non-essential. The owner confirmed them and added two cross-part prerequisites by hand. See [analysis evaluation](ANALYSIS_EVALUATION.md). **Milestone 3 is not yet closed:** the remaining 3B hosted checks are listed in [security verification](SECURITY_VERIFICATION.md#hosted-checks-on-11-december-2026).
 
 ## Database, extraction and security
 
@@ -40,12 +42,13 @@ These migrations are already applied to the existing hosted development project,
 1. [20261210000100_personal_workspace.sql](../supabase/migrations/20261210000100_personal_workspace.sql) creates the six original private workspace tables.
 2. [20261211000100_private_materials.sql](../supabase/migrations/20261211000100_private_materials.sql) creates documents, chunks, processing functions and private `study-materials` Storage.
 3. [20261211000200_topic_analysis.sql](../supabase/migrations/20261211000200_topic_analysis.sql) creates analysis runs, confirmed source links, reservation and confirmation functions and RLS.
+4. [20261211000300_topic_analysis_allowance.sql](../supabase/migrations/20261211000300_topic_analysis_allowance.sql) adds a per-account allowance table with no user access, precise failure codes and limit details. The owner applied it on 11 December 2026 and granted the development account 10 analyses per rolling 24 hours in the SQL editor.
 
 Enforce owner and subject scope throughout Storage, ordinary-role queries and RPCs. Never add a service-role credential to the application. Signed-out and cross-user access must be denied. Keep the bucket private and use generated registered paths with no upsert. Validate file bytes, lengths and hashes, preserve provenance and purge dependent chunk links when a source is deleted. Document deletion removes the object before purging metadata. See [Materials](MATERIALS.md) and [security verification](SECURITY_VERIFICATION.md).
 
 Files are capped at 3 MiB each, five sequential files per selection and 30 documents per subject. PDF processing allows 40 pages and a 15-second worker deadline. TXT and paste use UTF-8. Extraction is limited to 120,000 UTF-16 units. Deterministic overlapping chunks retain page and source offsets. The processing lease supports retry after interruption. Scanned files need a digital copy or pasted text, and complex visual or mathematical layout can lose fidelity.
 
-One explicit topic analysis accepts up to three documents, 18 chunks, 14,000 source characters and a 24,000-byte serialised input envelope. It can make one request with at most 2,800 completion tokens, a 30-second timeout and no retries. Persistent database limits enforce a one-minute cooldown, three reservations per account and 20 globally per rolling day, and one active run per account and two globally. There are no separate usage-budget environment variables. Large selections are rejected intact. Multi-pass analysis, background processing and independent factual validation are deferred. See [topic analysis](TOPIC_ANALYSIS.md) and [inference transport](INFERENCE.md).
+One explicit topic analysis accepts up to three documents, 18 chunks, 14,000 source characters and a 24,000-byte serialised input envelope. It can make one request with at most 2,800 completion tokens, `reasoning_effort: "low"` (GLM-5.3 models are thinking-only and reject `"none"`), a 30-second timeout and no retries. Persistent database limits enforce a one-minute cooldown, three reservations per account (up to 10 for an account granted an allowance in the SQL editor) and 20 globally per rolling day, and one active run per account and two globally. Reservations that provably never reached the provider are recorded as `not_sent` and do not count. There are no separate usage-budget environment variables. Long PDFs are offered as whole-section page ranges; oversized selections are rejected intact. The server log records the finish reason and token counts, never content. Multi-pass consolidation, background processing and independent factual validation are deferred. See [topic analysis](TOPIC_ANALYSIS.md) and [inference transport](INFERENCE.md).
 
 ## Run on Windows
 
@@ -59,7 +62,7 @@ Copy-Item .env.example .env.local
 npm run dev
 ```
 
-Open `http://localhost:3000/welcome`. The demo can run with the placeholders blank. Edit the ignored `.env.local` on your own machine for personal access. Get the two browser-safe Supabase values from the existing project's **Connect** panel. Enter the private inference key only on your development machine and leave paid analysis off until authorised.
+Keep a single checkout and open only that folder in VS Code. If PowerShell blocks `npm` scripts, use `npm.cmd` (for example `npm.cmd run dev`) rather than changing the execution policy. Open `http://localhost:3000/welcome`. The demo can run with the placeholders blank. Edit the ignored `.env.local` on your own machine for personal access. Get the two browser-safe Supabase values from the existing project's **Connect** panel. Enter the private inference key only on your development machine and leave paid analysis off until authorised.
 
 ```dotenv
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
@@ -78,11 +81,11 @@ Keep the literal `localhost` host consistent. In Supabase **Authentication → U
 
 Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. For browser tests use `npx playwright install chromium` then `npm run test:e2e`. For full authenticated fixtures use the isolated [database and browser instructions](../supabase/tests/README.md), with synthetic credentials, mocked Auth, Storage and inference, and disposable PostgreSQL/PostgREST. Do not use hosted credentials for that suite. The explicit `npm run ai:smoke` can spend credits and requires separate approval.
 
-**Next task for Claude Code.** On Windows, run this checkpoint locally with generation disabled. Verify localhost sign-in and read the existing synthetic review. Finish and record the outstanding two-account and signed-out 3B Storage and 3C topic isolation checks. Request milestone sign-off before starting Milestone 4. Repeating the live analysis is unnecessary.
+**Next task for Claude Code.** With the owner, complete the remaining 3B hosted checks in [security verification](SECURITY_VERIFICATION.md#hosted-checks-on-11-december-2026): the read-only RLS and bucket inventory, the signed-out bare Storage URL, cross-account deletion denial on a synthetic file, and owner deletion with Storage and table cleanup. Record the results, request Milestone 3 sign-off, and do not start Milestone 4 until the owner approves it.
 
 | Stage | Remaining roadmap |
 | --- | --- |
-| 3 closeout | Hosted isolation, anonymous denial, storage cleanup and final owner acceptance |
+| 3 closeout | 3C/3D accepted. Remaining: hosted RLS/bucket inventory, bare Storage URL denial, cross-account delete denial, storage cleanup |
 | 4 · Study and learning evidence | Editable source-grounded notes, flashcards and versioned assessments, server-held answer keys, optional personal diagnostic, persisted attempts, mastery and XP evidence |
 | 5 · Adaptive calendar and Home | Deterministic plan preview/apply, daily and weekly limits, multiple deadlines, guided tasks, manual locks, adaptive replanning and explainable priorities |
 | 6 · Profile and release hardening | Persisted personal progress and heatmaps, streaks, mastery trends, accessibility, resilience and release verification |
