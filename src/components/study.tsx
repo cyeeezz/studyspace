@@ -2,13 +2,15 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ArrowRight, BookOpen, Check, ChevronLeft, ChevronRight, Clock3, Layers, ListChecks } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, Clock3, Layers, ListChecks } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useDemo } from './provider';
 import { Progress, Segmented, State, TaskCard } from './ui';
 import { type Subject, type Task } from '@/lib/demo';
 import { seedGraph } from '@/lib/graph';
-import { activities, activityComplete, activityLabels, applyProgress, assignedActivities, blankProgress, finishSession, assignedQuizPreset, ratings, type Activity, type SessionProgress } from '@/lib/learning';
+import { activities, activityComplete, activityLabels, applyProgress, assignedActivities, blankProgress, finishSession, assignedQuizPreset, type Activity, type SessionProgress } from '@/lib/learning';
+import { FlashcardReview } from './flashcard-review';
+import { NotesBody } from './notes-view';
 
 import { DiagnosticPreview } from './diagnostic-preview';
 import { StudyQuiz } from './study-quiz';
@@ -85,7 +87,7 @@ function Lesson({ progressKey, resource, title, subject, task, requested }: { pr
         return <button key={activity} className="activity-button" aria-pressed={current === activity} onClick={() => select(activity)}><Icon size={18} /><span><strong>{activity}</strong><small>{status}</small></span></button>;
       })}</div>
       <div ref={activityPanel} className="stack" tabIndex={-1}>
-      {current === 'Notes' && <div className="reading notes-body"><h3>Compiled notes</h3><p>{resource.notes}</p>{resource.code && <pre className="overflow-x-auto"><code>{resource.code}</code></pre>}{currentComplete ? <State kind="success">Notes reviewed.</State> : <button className="button primary" onClick={() => saveCurrent(previous => ({ ...previous, notesReviewed: true, started: { ...previous.started, Notes: true } }))}><Check size={17} /> Mark as reviewed</button>}</div>}
+      {current === 'Notes' && <div className="reading notes-body"><h3>Compiled notes</h3><NotesBody body={resource.notes} />{resource.code && <pre className="overflow-x-auto"><code>{resource.code}</code></pre>}{currentComplete ? <State kind="success">Notes reviewed.</State> : <button className="button primary" onClick={() => saveCurrent(previous => ({ ...previous, notesReviewed: true, started: { ...previous.started, Notes: true } }))}><Check size={17} /> Mark as reviewed</button>}</div>}
       {current === 'Flashcards' && <CardReview cards={resource.cards} progress={progress} save={saveCurrent} />}
       {current === 'Quiz' && <StudyQuiz resource={resource} progress={progress} save={saveCurrent} guidedPreset={task ? assignedQuizPreset(task) ?? 'standard' : undefined} />}
       </div>
@@ -99,27 +101,7 @@ function Lesson({ progressKey, resource, title, subject, task, requested }: { pr
 }
 
 function CardReview({ cards, progress, save }: { cards: Flashcard[]; progress: SessionProgress; save: SaveProgress }) {
-  const unrated = cards.findIndex(card => !progress.cardRatings[card.id]);
-  const [cursor, setCursor] = useState<number | null>(null);
-  const [revealed, setRevealed] = useState(false);
-  const reviewed = Object.keys(progress.cardRatings).length;
-  const index = cursor ?? unrated;
-  const card = cards[index];
-  const currentRating = card && progress.cardRatings[card.id];
-  function go(next: number | null) { setCursor(next); setRevealed(false); }
-  return <div className="stack activity-content">
-    <div className="row spread wrap"><h3>Flashcard review</h3><span className="quiet">{reviewed}/{cards.length} reviewed</span></div>
-    <Progress value={Math.round(reviewed / cards.length * 100)} label="Flashcards reviewed" />
-    {!card ? <><State kind="success">Review complete. You rated {reviewed} cards. {Object.values(progress.cardRatings).filter(rating => rating === 'Again').length} marked for future review.</State><button className="button" onClick={() => go(0)}>Revisit cards</button></> : <>
-      <button className="flashcard" aria-pressed={revealed} onClick={() => setRevealed(!revealed)}><small>Card {index + 1} of {cards.length} · {revealed ? 'Answer' : 'Question'}</small><strong>{revealed ? card.back : card.front}</strong><span>{revealed ? 'Show question' : 'Reveal answer'}</span></button>
-      {currentRating && <p className="quiet">Rating · {currentRating}</p>}
-      {revealed && !currentRating && <div className="row wrap" aria-label="Rate this card">{ratings.map(rating => <button key={rating} className="button" onClick={() => {
-        save(previous => previous.cardRatings[card.id] ? previous : { ...previous, started: { ...previous.started, Flashcards: true }, cardRatings: { ...previous.cardRatings, [card.id]: rating } });
-        const next = cards.findIndex((item, i) => i > index && !progress.cardRatings[item.id]);
-        go(next >= 0 ? next : null);
-      }}>{rating}</button>)}</div>}
-      <div className="row spread wrap"><button className="button small" disabled={index === 0} onClick={() => go(index - 1)}><ChevronLeft size={16} /> Previous card</button>{index < cards.length - 1 ? <button className="button small" onClick={() => go(index + 1)}>Next card <ChevronRight size={16} /></button> : unrated < 0 && <button className="button small" onClick={() => go(null)}>Review summary</button>}</div>
-    </>}
-  </div>;
+  return <FlashcardReview cards={cards} rated={progress.cardRatings} onRate={(card, rating) =>
+    save(previous => previous.cardRatings[card] ? previous : { ...previous, started: { ...previous.started, Flashcards: true }, cardRatings: { ...previous.cardRatings, [card]: rating } })} />;
 }
 

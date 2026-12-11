@@ -43,6 +43,7 @@ These migrations are already applied to the existing hosted development project,
 2. [20261211000100_private_materials.sql](../supabase/migrations/20261211000100_private_materials.sql) creates documents, chunks, processing functions and private `study-materials` Storage.
 3. [20261211000200_topic_analysis.sql](../supabase/migrations/20261211000200_topic_analysis.sql) creates analysis runs, confirmed source links, reservation and confirmation functions and RLS.
 4. [20261211000300_topic_analysis_allowance.sql](../supabase/migrations/20261211000300_topic_analysis_allowance.sql) adds a per-account allowance table with no user access, precise failure codes and limit details. The owner applied it on 11 December 2026 and granted the development account 10 analyses per rolling 24 hours in the SQL editor.
+5. [20261212000100_learning_resources.sql](../supabase/migrations/20261212000100_learning_resources.sql) adds Milestone 4A notes, flashcards, versions, citations, generation runs, study sessions and card reviews. Applied to the hosted project by the owner.
 
 Enforce owner and subject scope throughout Storage, ordinary-role queries and RPCs. Never add a service-role credential to the application. Signed-out and cross-user access must be denied. Keep the bucket private and use generated registered paths with no upsert. Validate file bytes, lengths and hashes, preserve provenance and purge dependent chunk links when a source is deleted. Document deletion removes the object before purging metadata. See [Materials](MATERIALS.md) and [security verification](SECURITY_VERIFICATION.md).
 
@@ -77,15 +78,17 @@ Keep the literal `localhost` host consistent. In Supabase **Authentication → U
 
 `STUDYSPACE_ALLOW_CLOUD_LOOPBACK=1` is for the exact Cloud desktop address `http://127.0.0.1:3000` when the configured auth origin is the Cloud HTTPS portal. Leave it unset on Windows and public deployments. Do not copy Cloud proxy settings or credentials. The startup launcher enables `NODE_USE_ENV_PROXY` when the local process already has an authorised proxy configured. `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` and any managed CA settings belong to the runtime, outside the project. Cloud live analysis was enabled only in the process used for the approved test.
 
+The owner applied migration 5 and manually accepted **Milestone 4A** on 11 December 2026 after generating and reviewing live notes and flashcards for the Biology topics. Hosted learning-resource security checks passed. Existing notes, decks and a pending Cell Structure notes draft were kept. See [learning resources](LEARNING_RESOURCES.md).
+
 ## Tests and remaining roadmap
 
 Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. For browser tests use `npx playwright install chromium` then `npm run test:e2e`. For full authenticated fixtures use the isolated [database and browser instructions](../supabase/tests/README.md), with synthetic credentials, mocked Auth, Storage and inference, and disposable PostgreSQL/PostgREST. Do not use hosted credentials for that suite. The explicit `npm run ai:smoke` can spend credits and requires separate approval.
 
-**Next task for Claude Code.** Milestone 4A (study and learning evidence) is ready to start, but begin it only after the owner approves it. Keep inference mocked in automated tests and obtain approval for any live request.
+**Next task for Claude Code.** Milestone 4A is complete. Do not start Milestone 4B (assessments) until the owner approves it. Generation spends inference credits, so do not trigger it without approval; tests use mocked inference.
 
 | Stage | Remaining roadmap |
 | --- | --- |
 | 3 · Complete | Materials, source-grounded topic analysis, academic organisation and hosted security checks accepted on 11 December 2026 |
-| 4 · Study and learning evidence | Editable source-grounded notes, flashcards and versioned assessments, server-held answer keys, optional personal diagnostic, persisted attempts, mastery and XP evidence |
+| 4 · Study and learning evidence | 4A notes and flashcards complete. Remaining: versioned assessments, server-held answer keys, optional personal diagnostic, persisted attempts, mastery and XP evidence |
 | 5 · Adaptive calendar and Home | Deterministic plan preview/apply, daily and weekly limits, multiple deadlines, guided tasks, manual locks, adaptive replanning and explainable priorities |
 | 6 · Profile and release hardening | Persisted personal progress and heatmaps, streaks, mastery trends, accessibility, resilience and release verification |

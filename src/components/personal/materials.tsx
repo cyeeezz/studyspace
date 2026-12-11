@@ -45,7 +45,7 @@ function previewParts({ chunks }: Preview) {
   return [...pages.values()];
 }
 
-export function PersonalMaterials({ subject, name, compact = false, topics = [], analysis = 'paused', initialMaterial }: { subject: string; name: string; compact?: boolean; topics?: ExistingTopic[]; analysis?: AnalysisAvailability; initialMaterial?: string }) {
+export function PersonalMaterials({ subject, name, compact = false, embedded = false, topics = [], analysis = 'paused', initialMaterial }: { subject: string; name: string; compact?: boolean; embedded?: boolean; topics?: ExistingTopic[]; analysis?: AnalysisAvailability; initialMaterial?: string }) {
   const [documents, setDocuments] = useState<Material[] | null>(null);
   const [checkedAt, setCheckedAt] = useState(0);
   const [loadError, setLoadError] = useState('');
@@ -239,8 +239,9 @@ export function PersonalMaterials({ subject, name, compact = false, topics = [],
     <summary>Import your notes</summary>{opened && content}
   </details>;
 
-  return <section className="card stack" id="materials">
-    <div className="row spread wrap"><div><h2>Materials</h2><p className="quiet">Private learning materials for {name}.</p></div>
+  // Embedded in the subject's Materials tab, the tab provides the heading and the surrounding card.
+  return <section className={embedded ? 'stack' : 'card stack'} id="materials">
+    <div className="row spread wrap"><div>{!embedded && <h2>Materials</h2>}<p className="quiet">Private learning materials for {name}.</p></div>
       <a className="text-link" href={`/account/study?subject=${encodeURIComponent(subject)}`}>Open Study</a></div>
     {content}
     <TopicAnalysis subject={subject} documents={documents ?? []} topics={topics} availability={analysis} />

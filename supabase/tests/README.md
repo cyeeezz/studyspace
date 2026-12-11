@@ -32,3 +32,7 @@ For milestone 3B, apply `supabase/tests/local_storage_fixture.sql` to the dispos
 For 3C, apply `supabase/migrations/20261211000200_topic_analysis.sql` after the materials migration and run `supabase/tests/topic_analysis.sql`. Use `STUDYSPACE_TEST_ANALYSIS=1` with the Playwright Auth and PostgREST fixture flags to enable the test-only inference fetch mock. This uses fixture credentials and does not send live requests.
 
 For the analysis allowance, apply `supabase/migrations/20261211000300_topic_analysis_allowance.sql` after the topic analysis migration and run `supabase/tests/topic_analysis_allowance.sql`. It checks the default allowance of 3, a development allowance capped at 10, unsent reservations, the cooldown and the global limit of 20, then rolls back.
+
+For Milestone 4A, apply `supabase/migrations/20261212000100_learning_resources.sql` after the allowance migration and run `supabase/tests/learning_resources.sql`. It rehearses generation, review-before-replace regeneration, versioned edits, card editing, sessions with one rating per card, removed sources, generation limits and two-account and anonymous denial, then rolls back. Browser fixtures need this migration applied for the personal Study resource panel.
+
+For hosted 4A verification, `hosted_learning_resources_probe.sql` is run once by the owner in the Supabase SQL Editor after replacing its two email placeholders. It lists RLS, policies and grants, then checks Account B against Account A's resources inside a rolled-back block and returns one table of expected and actual values.

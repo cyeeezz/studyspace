@@ -41,3 +41,7 @@ All tables reference the authenticated owner. Composite foreign keys enforce sam
 [Isolation checks](../supabase/tests/personal_workspace.sql) run against a disposable database. Milestone 3B adds documents and chunks with a separate [policy rehearsal](../supabase/tests/private_materials.sql). Other relations remain design specifications for future milestones.
 
 Milestone 3C adds owner-scoped `topic_analysis_runs` and `topic_material_sources`. Drafts and usage metadata stay on the run. Composite foreign keys scope confirmed citations to the original subject, run, topic and chunk. Reservation and confirmation use transactional database functions. See [topic analysis](TOPIC_ANALYSIS.md).
+
+## Implemented in Milestone 4A
+
+[`20261212000100_learning_resources.sql`](../supabase/migrations/20261212000100_learning_resources.sql) implements per-topic `resources` with immutable `resource_versions`, `flashcards` on a version, `resource_citations` with title/page snapshots that become "removed" when a chunk is deleted, `resource_generation_runs`, `resource_sessions` for completed notes and deck sessions, and append-only `card_reviews` for self-reported recall. Clients read their own rows; writes go through owner-checking functions. Quizzes, answer keys, card scheduling state, mastery and activity/XP tables remain future work. See [learning resources](LEARNING_RESOURCES.md).

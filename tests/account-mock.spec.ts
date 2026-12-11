@@ -493,24 +493,33 @@ test.describe('account flows with a local Auth API fixture', () => {
     await page.getByRole('link', { name: 'Enter Studyspace' }).click();
 
     await page.getByRole('navigation', { name: 'Personal navigation' }).getByText('Subjects').click();
-    await page.getByRole('textbox', { name: 'Subject name' }).fill(second);
-    await page.getByRole('button', { name: 'Create subject' }).click();
-    await expect(page.getByRole('link', { name: second })).toBeVisible();
-    await page.getByText('Edit subject', { exact: true }).click();
-    const edit = page.locator('details[open]').filter({ hasText: 'Edit subject' });
+    await page.getByRole('button', { name: 'Add subject' }).click();
+    const add = page.getByRole('dialog', { name: 'Add subject' });
+    await add.getByRole('textbox', { name: 'Subject name' }).fill(second);
+    await add.getByRole('button', { name: 'Create subject' }).click();
+    await expect(page.locator('.subject-select').filter({ hasText: second })).toBeVisible();
+    await expect(add).toHaveCount(0);
+    // The subject page follows the demo: subject cards, one detail card, and Topics · Knowledge Map · Materials · Study tabs.
+    await expect(page.getByRole('navigation', { name: 'Subject view' }).getByRole('link')).toHaveText(['Topics', 'Knowledge Map', 'Materials', 'Study']);
+    await expect(page.getByRole('link', { name: 'Topics', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('progressbar')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    const edit = page.getByRole('dialog', { name: 'Edit subject' });
     await edit.getByLabel('Subject name').fill(first + ' revised');
     await edit.getByLabel('Subject colour').selectOption('mint');
     await edit.getByRole('button', { name: 'Save subject' }).click();
     await expect(page.getByRole('heading', { name: first + ' revised' })).toBeVisible();
+    await page.getByText('Manage topics and relationships', { exact: true }).click();
     await page.getByRole('button', { name: 'Save relationship' }).click();
     await expect(page.getByText('Variables → Equations')).toBeVisible();
     await page.getByLabel('From topic').selectOption({ label: 'Equations' });
     await page.getByLabel('To topic').selectOption({ label: 'Variables' });
     await page.getByRole('button', { name: 'Save relationship' }).click();
     await expect(page.getByRole('main').getByRole('alert')).toContainText('conflict with your saved records');
+    await page.getByRole('link', { name: 'Knowledge Map', exact: true }).click();
     await page.getByRole('button', { name: 'List', exact: true }).click();
     await page.getByRole('button', { name: 'Variables', exact: true }).click();
-    await expect(page.getByText('Not assessed', { exact: true })).toBeVisible();
+    await expect(page.locator('.graph-inspector').getByText('Not assessed', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Canvas', exact: true }).click();
     const node = page.locator('.react-flow__node').filter({ hasText: 'Variables' });
     await node.scrollIntoViewIfNeeded();
@@ -532,8 +541,12 @@ test.describe('account flows with a local Auth API fixture', () => {
     }
     await page.getByRole('button', { name: 'List', exact: true }).click();
     await page.getByRole('button', { name: 'Variables', exact: true }).click();
-    await page.getByRole('link', { name: 'Open in Study' }).click();
-    await expect(page.getByText('No notes, flashcards or quizzes for this topic yet.')).toBeVisible();
+    await page.getByLabel('Open study resources').getByRole('link', { name: 'Notes' }).click();
+    // A manual topic has no linked source material, so generation is unavailable rather than invented.
+    await expect(page.getByText('This topic has no linked learning material yet.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Generate notes' })).toHaveCount(0);
+    await page.getByRole('button', { name: /Quiz/ }).click();
+    await expect(page.getByText('Quizzes for your own topics are coming soon.', { exact: false })).toBeVisible();
     if (screenshots) await page.screenshot({ path: screenshots + '/personal-study.png' });
     await page.getByRole('navigation', { name: 'Personal navigation' }).getByText('Calendar').click();
     await expect(page.getByLabel('Subject')).toContainText(second);
@@ -541,18 +554,21 @@ test.describe('account flows with a local Auth API fixture', () => {
     if (screenshots) await page.screenshot({ path: screenshots + '/personal-calendar.png' });
 
     await page.getByRole('navigation', { name: 'Personal navigation' }).getByText('Subjects').click();
-    const paper = page.locator('.reading').filter({ hasText: 'Paper two' });
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    const paper = page.getByRole('dialog', { name: 'Edit subject' }).locator('.reading').filter({ hasText: 'Paper two' });
     await paper.getByText('Edit exam', { exact: true }).click();
     await paper.getByLabel('Exam title').fill('Paper two revised');
     await paper.getByRole('button', { name: 'Save exam' }).click();
-    await expect(paper.getByText('Paper two revised · 12 Dec 2026')).toBeVisible();
+    await expect(page.locator('.detail-card').getByText('Paper two revised · 12 Dec 2026', { exact: false })).toBeVisible();
+    await page.getByText('Manage topics and relationships', { exact: true }).click();
     const topicCard = page.locator('.reading').filter({ has: page.locator('strong').filter({ hasText: /^Equations$/ }) });
     await topicCard.getByText('Edit topic', { exact: true }).click();
     await topicCard.getByLabel('Topic title').fill('Equations revised');
     await topicCard.getByRole('button', { name: 'Save topic' }).click();
     await expect(page.getByText('Variables → Equations revised', { exact: true })).toBeVisible();
     await page.reload();
-    await expect(page.getByText('Paper two revised · 12 Dec 2026')).toBeVisible();
+    await expect(page.locator('.detail-card').getByText('Paper two revised · 12 Dec 2026', { exact: false })).toBeVisible();
+    await page.getByText('Manage topics and relationships', { exact: true }).click();
     await expect(page.getByText('Variables → Equations revised', { exact: true })).toBeVisible();
     const revisedTopic = page.locator('.reading').filter({ has: page.locator('strong').filter({ hasText: /^Equations revised$/ }) });
     await revisedTopic.locator('summary').filter({ hasText: /^Remove topic$/ }).click();
@@ -561,11 +577,11 @@ test.describe('account flows with a local Auth API fixture', () => {
     await expect(page.getByText('Variables → Equations revised', { exact: true })).toHaveCount(0);
     await expect(revisedTopic).toHaveCount(0);
 
-    const secondLink = page.getByRole('link', { name: second, exact: true });
+    const secondLink = page.locator('.subject-select').filter({ hasText: second });
     const secondId = new URL((await secondLink.getAttribute('href'))!, app).searchParams.get('subject');
     await secondLink.click();
-    await page.getByText('Edit subject', { exact: true }).click();
-    const stale = page.locator('details[open]').filter({ hasText: 'Edit subject' });
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    const stale = page.getByRole('dialog', { name: 'Edit subject' });
     const headers = { Authorization: 'Bearer ' + session(accounts[0]).access_token };
     const archive = await page.request.patch(auth + '/rest/v1/subjects?id=eq.' + secondId, {
       headers, data: { archived_at: new Date().toISOString() },
@@ -575,7 +591,7 @@ test.describe('account flows with a local Auth API fixture', () => {
     await stale.getByRole('button', { name: 'Save subject' }).click();
     await expect(page.getByRole('main').getByRole('alert')).toContainText('This record is no longer available');
     await page.reload();
-    await expect(page.getByRole('link', { name: second, exact: true })).toHaveCount(0);
+    await expect(page.locator('.subject-select').filter({ hasText: second })).toHaveCount(0);
 
 
     const other = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -656,14 +672,15 @@ test.describe('account flows with a local Auth API fixture', () => {
     };
     await signIn(page, accounts[0].email);
     await page.goto(app + '/account/subjects');
-    const create = page.locator('aside').filter({ hasText: 'Create a subject' });
+    await page.getByRole('button', { name: 'Add subject' }).click();
+    const create = page.getByRole('dialog', { name: 'Add subject' });
     await create.getByLabel('Subject name').fill('Materials laboratory');
     await create.getByRole('button', { name: 'Create subject' }).click();
-    const subjectLink = page.getByRole('link', { name: 'Materials laboratory', exact: true });
+    const subjectLink = page.locator('.subject-select').filter({ hasText: 'Materials laboratory' });
     await expect(subjectLink).toBeVisible();
     const subjectUrl = new URL((await subjectLink.getAttribute('href'))!, app);
     const subject = subjectUrl.searchParams.get('subject');
-    await page.goto(subjectUrl.href + '#materials');
+    await page.goto(subjectUrl.href + '&tab=materials');
     expect(subject).toBeTruthy();
     const endpoint = app + '/account/materials/api?subject=' + subject;
     expect((await request.get(endpoint)).status()).toBe(401);
@@ -765,10 +782,11 @@ test.describe('account flows with a local Auth API fixture', () => {
     }
     await signIn(page, accounts[0].email);
     await page.goto(app + '/account/subjects');
-    const create = page.locator('aside').filter({ hasText: 'Create a subject' });
+    await page.getByRole('button', { name: 'Add subject' }).click();
+    const create = page.getByRole('dialog', { name: 'Add subject' });
     await create.getByLabel('Subject name').fill('Water cycle review');
     await create.getByRole('button', { name: 'Create subject' }).click();
-    const subjectLink = page.getByRole('link', { name: 'Water cycle review', exact: true });
+    const subjectLink = page.locator('.subject-select').filter({ hasText: 'Water cycle review' });
     await expect(subjectLink).toBeVisible();
     const url = new URL((await subjectLink.getAttribute('href'))!, app);
     const subject = url.searchParams.get('subject');
@@ -783,7 +801,7 @@ test.describe('account flows with a local Auth API fixture', () => {
     expect((await page.request.patch(auth + '/rest/v1/topics?id=eq.' + original.id, {
       headers, data: { position_x: 420, position_y: 260 },
     })).ok()).toBe(true);
-    await page.goto(url.href + '#materials');
+    await page.goto(url.href + '&tab=materials');
     const documents = page.locator('#materials');
     await expect(documents.getByText('No materials saved for Water cycle review yet.')).toBeVisible();
     await documents.getByLabel('Browse learning material files').setInputFiles([
@@ -850,6 +868,7 @@ test.describe('account flows with a local Auth API fixture', () => {
     if (screenshots) await analysis.getByText('Suggested relationships (1)').locator('..').screenshot({ path: screenshots + '/relationships.png', style: captureStyle });
     await analysis.getByRole('button', { name: 'Confirm selected topics' }).click();
     await expect(analysis.getByText('Confirmed · 2 documents')).toBeVisible();
+    await page.getByRole('link', { name: 'Knowledge Map', exact: true }).click();
     const map = page.locator('#knowledge-map');
     await expect(map.getByText('Rainfall and clouds', { exact: true })).toBeVisible();
     if (screenshots) await map.screenshot({ path: screenshots + '/knowledge-map.png', style: captureStyle });

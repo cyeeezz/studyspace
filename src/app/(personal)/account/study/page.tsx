@@ -2,20 +2,21 @@ import Link from 'next/link';
 import { readWorkspace } from '@/lib/personal-data';
 import { State } from '@/components/ui';
 import { WorkspaceUnavailable } from '@/components/personal/workspace';
+import { ResourceStudy } from '@/components/personal/resource-study';
 
-export default async function PersonalStudy({ searchParams }: { searchParams: Promise<{ subject?: string; topic?: string }> }) {
+export default async function PersonalStudy({ searchParams }: { searchParams: Promise<{ subject?: string; topic?: string; activity?: string }> }) {
   const [data, query] = await Promise.all([readWorkspace(), searchParams]);
   if (!data) return <WorkspaceUnavailable />;
   const subject = data.subjects.find(item => item.id === query.subject) ?? data.subjects[0];
   const topics = data.topics.filter(item => item.subject_id === subject?.id);
   const topic = topics.find(item => item.id === query.topic);
+  const activity = query.activity === 'flashcards' || query.activity === 'quiz' || query.activity === 'notes' ? query.activity : undefined;
   return <>
     <div className="page-head"><h1>Study</h1><p>Choose a personal subject and topic.</p></div>
-    <div className="dashboard"><section className="card stack"><h2>Learning resources</h2>
-      {topic && <div className="reading stack"><h3>{topic.title}</h3>{topic.summary && <p>{topic.summary}</p>}{topic.objectives && <p>{topic.objectives}</p>}</div>}
-      <State>{topic ? 'No notes, flashcards or quizzes for this topic yet.' : 'Choose a topic to see its details and available resources.'}</State>
-    {subject && <Link className="text-link" href={`/account/subjects?subject=${subject.id}#materials`}>Add or manage learning materials</Link>}
-    <p className="quiet">A personal diagnostic will become available when this workspace has assessment resources.</p></section><aside className="card stack"><h2>Subjects</h2>
+    <div className="dashboard">{topic && subject ? <ResourceStudy key={`${topic.id}-${activity ?? ''}`} subject={subject.id} topic={topic.id} initial={activity} /> : <section className="card stack"><h2>Learning resources</h2>
+      <State>Choose a topic to open or generate its notes and flashcards.</State>
+    {subject && <Link className="text-link" href={`/account/subjects?subject=${subject.id}&tab=materials`}>Add or manage learning materials</Link>}
+    <p className="quiet">A personal diagnostic will become available when this workspace has assessment resources.</p></section>}<aside className="card stack"><h2>Subjects</h2>
       {data.subjects.map(item => <Link key={item.id} className={`button ${subject?.id === item.id ? 'primary' : ''}`} href={`/account/study?subject=${item.id}`}>{item.name}</Link>)}
       {!data.subjects.length && <State>No personal subjects yet.</State>}
       <h2>Topics</h2>

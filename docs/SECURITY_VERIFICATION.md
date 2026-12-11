@@ -104,3 +104,19 @@ The remaining [hosted checklist](MATERIALS.md#remaining-hosted-security-checks) 
 | A deletes the file through the application | Manual delete, then read-only SQL and automated download | Pass: 0 document rows, 0 chunk rows, 0 Storage objects; old download link HTTP 404 |
 
 Milestone 3 hosted security verification is complete. No security issue was found.
+
+## Milestone 4A · Learning resources
+
+Run on 11 December 2026 against the hosted project from Windows localhost, after the owner applied migration 5. No AI request was made and no learning resource was created, changed or regenerated.
+
+| Check | Method | Result |
+|---|---|---|
+| Signed-out read, generate, save notes and record review | Automated, cookie-less browser requests | Pass: HTTP 401 |
+| Owner requests a topic under another subject, a made-up topic, notes, card, draft or resource | Automated, signed in | Pass: HTTP 404, no content |
+| Unknown action | Automated, signed in | Pass: HTTP 400 |
+| RLS, select-only policies and no write grants on the seven learning-resource tables; no anonymous execution of the RPCs | Owner-run [probe](../supabase/tests/hosted_learning_resources_probe.sql) | Pass |
+| Account B reads, directly writes and calls every write RPC against Account A's notes, deck, card and latest run | Owner-run probe, rolled back | Pass: 0 rows, writes denied, every RPC refused |
+| Positive control with Account A's claims | Owner-run probe | Pass: own resources and cards visible |
+| Saved notes, deck and pending draft persist across reloads | Automated, signed in | Pass |
+
+The probe was rehearsed on disposable PostgreSQL, including injected leaks that it reported, and leaves every row unchanged. Project and account identifiers are omitted. No security issue was found.
