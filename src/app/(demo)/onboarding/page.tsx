@@ -74,7 +74,7 @@ export default function DemoSetup() {
     }
   }
 
-  return <SetupFrame stage={stage} exit="/">
+  return <SetupFrame stage={stage} exit="/demo">
     {stage === 1 && <form className="stack personal-form" onSubmit={event => save(event, 'profile')}>
       <SetupProfileFields suggestion={profileSample.name} profile={{ display_name: saved?.name ?? '', timezone: saved?.timezone ?? 'UTC', appearance: state.dark ? 'dark' : 'light' }} />
       <button className="button primary">Continue</button>
@@ -98,7 +98,7 @@ export default function DemoSetup() {
     {stage === 4 && <>
       <dl className="setup-review"><div><dt>About you</dt><dd>{saved?.name}</dd></div><div><dt>Study routine</dt><dd>{routineDescription(demoRoutine(state))}</dd></div><div><dt>First subject</dt><dd>{subject?.name ?? 'Skipped'}{subject?.extraExams?.map(exam => <small className="block" key={exam.id}>{exam.title} · {format(fromKey(exam.date), { dateStyle: 'medium' })}</small>)}</dd></div><FirstWeek sample sessions={week.length} minutes={week.reduce((sum, task) => sum + task.minutes, 0)} /></dl>
       <div className="row wrap"><Link className="text-link" href="/study?diagnostic=1">Try a sample diagnostic</Link></div>
-      <div className="setup-actions"><button className="button" onClick={() => go(3)}>Back</button><Link className="button primary" href="/">Enter Studyspace</Link></div>
+      <div className="setup-actions"><button className="button" onClick={() => go(3)}>Back</button><Link className="button primary" href="/demo">Enter Studyspace</Link></div>
     </>}
     {error && <p role="alert" className="danger">{error}</p>}
   </SetupFrame>;

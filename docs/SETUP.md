@@ -28,7 +28,7 @@ If PowerShell blocks npm scripts, use `npm.cmd` (for example `npm.cmd ci`) inste
 npm run dev
 ```
 
-Open `http://localhost:3000`. The demo uses only browser storage and needs no environment variables.
+Open `http://localhost:3000/demo`. The demo uses only browser storage and needs no environment variables.
 
 ## Environment variables
 
@@ -95,7 +95,7 @@ Use the literal `localhost` host consistently, and open confirmation and recover
 npm run dev
 ```
 
-Open `http://localhost:3000/welcome` to register or sign in. `npm run build` followed by `npm start` runs the production build locally.
+Open `http://localhost:3000` to register or sign in. Signed-in visitors go straight to their personal Home. `npm run build` followed by `npm start` runs the production build locally.
 
 ## Tests
 

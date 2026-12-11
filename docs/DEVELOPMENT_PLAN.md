@@ -43,7 +43,7 @@ Verified on Node.js 24.22.3 with ESLint, strict TypeScript, a Next.js production
 
 ### Run and inspect the prototype
 
-From the project root with Node.js 22.13 or later, run `npm ci` followed by `npm run dev`. Open `http://localhost:3000` in your browser. No environment file is needed. Use the five links at the bottom to visit each page and use the graduation-cap icon in the header for setup. Use **Reset demo changes** in Profile to restore the original sample.
+From the project root with Node.js 22.13 or later, run `npm ci` followed by `npm run dev`. Open `http://localhost:3000/demo` in your browser. No environment file is needed. Use the five links at the bottom to visit each page and use the graduation-cap icon in the header for setup. Use **Reset demo changes** in Profile to restore the original sample.
 
 For local verification, run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. Install the Playwright browser with `npx playwright install chromium` before running `npm run test:e2e`. If Chromium is already installed, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to its executable path instead.
 

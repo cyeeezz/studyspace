@@ -16,7 +16,7 @@ const nav = (page: Page, name: string) => page.getByRole('navigation', { name: '
 
 test('guided study follows the planner session through three cards and a quiz, then finishes once', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
+  await page.goto('/demo');
   await ready(page);
   // The demo plan comes from the adaptive planner: today's first session is Differentiation (flashcards, then quiz).
   await page.getByRole('link', { name: 'Continue studying' }).click();

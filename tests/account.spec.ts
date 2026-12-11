@@ -1,11 +1,14 @@
 import { expect, test } from '@playwright/test';
 
 test('unconfigured accounts explain the limitation and leave the demo available', async ({ page }) => {
-  await page.goto('/welcome');
+  await page.goto('/');
+  await expect(page).toHaveURL('/');
   const welcome = page.getByRole('main');
-  await expect(welcome.getByRole('link', { name: 'Create account' })).toBeVisible();
-  await expect(welcome.getByRole('link', { name: 'Sign in' })).toBeVisible();
-  await expect(welcome.getByRole('link', { name: 'Explore demo' })).toBeVisible();
+  await expect(welcome.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', '/register');
+  await expect(welcome.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+  await welcome.getByRole('link', { name: 'Explore demo' }).click();
+  await expect(page).toHaveURL('/demo');
+  await expect(page.getByRole('heading', { name: 'Good morning, Maya' })).toBeVisible();
   await page.goto('/account');
   await expect(page).toHaveURL(/\/login\?notice=unavailable$/);
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeDisabled();

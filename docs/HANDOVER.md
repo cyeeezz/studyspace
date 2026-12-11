@@ -67,7 +67,7 @@ Copy-Item .env.example .env.local
 npm run dev
 ```
 
-Keep a single checkout and open only that folder in VS Code. If PowerShell blocks `npm` scripts, use `npm.cmd` (for example `npm.cmd run dev`) rather than changing the execution policy. Open `http://localhost:3000/welcome`. The demo can run with the placeholders blank. Edit the ignored `.env.local` on your own machine for personal access. Get the two browser-safe Supabase values from the existing project's **Connect** panel. Enter the private inference key only on your development machine and leave paid analysis off until authorised.
+Keep a single checkout and open only that folder in VS Code. If PowerShell blocks `npm` scripts, use `npm.cmd` (for example `npm.cmd run dev`) rather than changing the execution policy. Open `http://localhost:3000` for the welcome page or `http://localhost:3000/demo` for the public demo. The demo can run with the placeholders blank. Edit the ignored `.env.local` on your own machine for personal access. Get the two browser-safe Supabase values from the existing project's **Connect** panel. Enter the private inference key only on your development machine and leave paid analysis off until authorised.
 
 ```dotenv
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co

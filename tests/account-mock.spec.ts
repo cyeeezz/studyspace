@@ -324,6 +324,9 @@ test.describe('account flows with a local Auth API fixture', () => {
   });
 
   test('protects personal pages, reports login errors and isolates sign-out and account switching', async ({ page }) => {
+    await page.goto(app);
+    await expect(page).toHaveURL(app + '/');
+    await expect(page.getByRole('heading', { name: 'Bring your revision together.' })).toBeVisible();
     await page.goto(app + '/account/onboarding');
     // Sign-in remembers the requested personal page (validated) and returns there afterwards.
     await expect(page).toHaveURL(app + '/login?notice=required&next=%2Faccount%2Fonboarding');
@@ -343,7 +346,12 @@ test.describe('account flows with a local Auth API fixture', () => {
     await expect(page.getByText('first@example.test')).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toHaveCount(0);
     await page.getByRole('link', { name: 'Explore demo' }).click();
+    await expect(page).toHaveURL(app + '/demo');
     await expect(page.getByText('Demo workspace')).toBeVisible();
+    const homeRequest = page.waitForRequest(app + '/account');
+    await page.goto(app);
+    await homeRequest;
+    await expectLanded(page);
     await expectSignedIn(page, 'first@example.test');
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page.getByText('You’re signed out.')).toBeVisible();

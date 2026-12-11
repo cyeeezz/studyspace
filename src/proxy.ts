@@ -32,4 +32,4 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ['/account/:path*', '/reset-password'] };
+export const config = { matcher: ['/', '/account/:path*', '/reset-password'] };

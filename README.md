@@ -101,7 +101,7 @@ Details: [architecture and algorithms](docs/ARCHITECTURE.md).
 
 ## Getting started
 
-Try the demo: run the app and open `http://localhost:3000`. It needs no configuration.
+Open `http://localhost:3000` for the welcome page. Signed-in visitors go straight to their personal Home. Try the public demo at `http://localhost:3000/demo` with no configuration.
 
 ```powershell
 git clone https://github.com/cyeeezz/studyspace.git
