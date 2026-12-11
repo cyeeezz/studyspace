@@ -1,5 +1,7 @@
 import { cache } from 'react';
 import { requireAccount } from './account-identity';
+import { readMastery } from './mastery/server';
+import { ensurePlan } from './planner/server';
 import {
   defaultPreferences, defaultProfile, type Exam, type PersonalEdge, type PersonalSubject,
   type PersonalTopic, type Preferences, type Profile, type WorkspaceData,
@@ -11,6 +13,12 @@ export const readPersonalProfile = cache(async () => {
   const { client, user } = await personalIdentity();
   return client.from('profiles').select('display_name,timezone,appearance,onboarding_step')
     .eq('owner_id', user.id).maybeSingle<Profile>();
+});
+
+// Topic mastery computed from the user's own marked answers (read-only; see src/lib/mastery).
+export const readPersonalMastery = cache(async () => {
+  const { client, user } = await personalIdentity();
+  return readMastery(client, user.id);
 });
 
 export const readWorkspace = cache(async (): Promise<WorkspaceData | null> => {
@@ -34,4 +42,11 @@ export const readWorkspace = cache(async (): Promise<WorkspaceData | null> => {
     topics: topics.data.filter(topic => active.has(topic.subject_id)),
     edges: edges.data.filter(edge => active.has(edge.subject_id)),
   };
+});
+
+// The student's study plan, shared by Home, Calendar and Guided Study within one request. It is regenerated only
+// when the planning inputs change (see src/lib/planner/server.ts).
+export const readPersonalPlan = cache(async () => {
+  const [{ client, user }, data, mastery] = await Promise.all([personalIdentity(), readWorkspace(), readPersonalMastery()]);
+  return data ? ensurePlan(client, user.id, data, mastery) : null;
 });

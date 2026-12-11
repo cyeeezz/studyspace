@@ -1,0 +1,20 @@
+%% Source: README.md
+flowchart TB
+  subgraph Browser["Browser"]
+    direction LR
+    UI["Studyspace interface<br/>(shared demo and personal components)"] --- Demo["Demo: browser storage and<br/>the same deterministic engines"]
+  end
+  subgraph Server["Next.js server on Node.js"]
+    direction LR
+    Pages["Server Components, Server Actions<br/>and Route Handlers"] --> Engines["Deterministic engines:<br/>mastery, planner, gamification"]
+    Pages --> AI["Server-only inference client<br/>with Zod validation"]
+    Pages --> PDF["PDF.js extraction<br/>worker"]
+  end
+  subgraph Supabase["Supabase"]
+    direction LR
+    Auth["Auth"] ~~~ DB[("PostgreSQL with RLS<br/>and transactional functions")] ~~~ Store[("Private Storage")]
+  end
+  LLM["Fireworks AI"]
+  Browser -->|"personal pages and requests"| Server
+  Server -->|"user-scoped client"| Supabase
+  Server -->|"explicit AI actions only"| LLM

@@ -1,0 +1,16 @@
+%% Source: docs/PLANNER.md
+stateDiagram-v2
+  [*] --> planned: save_study_plan
+  planned --> in_progress: some assigned activities done
+  planned --> completed: all assigned activities done
+  in_progress --> completed: remaining activities done
+  planned --> missed: date passed with no evidence
+  missed --> in_progress: evidence recorded later
+  missed --> completed: evidence recorded later
+  planned --> skipped: Skip session
+  missed --> skipped: Skip session
+  planned --> planned: Move session (pinned)
+  missed --> planned: Move session (pinned)
+  planned --> [*]: replaced on replanning (only if not moved)
+  completed --> [*]
+  skipped --> [*]

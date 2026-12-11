@@ -1,4 +1,6 @@
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { returnPathHeader, safeReturnPath } from './account-auth';
 import { createServerSupabase } from './supabase/server';
 
 export async function requireAccount() {
@@ -9,7 +11,8 @@ export async function requireAccount() {
     if (error && ((!error.status && error.name !== 'AuthSessionMissingError') || (error.status ?? 0) >= 500)) {
       redirect('/login?notice=connection');
     }
-    redirect('/login?notice=required');
+    const next = safeReturnPath((await headers()).get(returnPathHeader));
+    redirect(`/login?notice=required${next && next !== '/account' ? `&next=${encodeURIComponent(next)}` : ''}`);
   }
   return { client, user: data.user };
 }

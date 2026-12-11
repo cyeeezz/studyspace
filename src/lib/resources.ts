@@ -5,6 +5,8 @@ export type Flashcard = { id: string; front: string; back: string };
 export type LearningResource = {
   subjectId: string;
   topicId: string;
+  // Set on a combined Free study resource: the topics it covers, whose quiz banks it draws from.
+  topicIds?: string[];
   objective: string;
   notes: string;
   code?: string;

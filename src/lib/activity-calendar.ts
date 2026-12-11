@@ -1,9 +1,11 @@
 import { addDays, calendarDays, dateKey, demoDay, format, fromKey, profileSample, type Demo } from './demo';
 import { learningResource, taskResource } from './resources';
 import { activities, activityComplete, type Activity } from './learning';
+import { combineResources } from '@/lib/study/combined';
 
 export type ActivityRange = 3 | 6 | 12;
-export type DayActivity = { total: number; sample: number; breakdown?: Partial<Record<Activity, number>>; xp?: number };
+// breakdown counts completed activities by kind; cards is the number of flashcard ratings within them (not added to total).
+export type DayActivity = { total: number; sample: number; breakdown?: Partial<Record<Activity | 'Diagnostic', number>>; cards?: number; xp?: number };
 
 export function intensity(total: number) {
   return Math.min(4, Math.max(0, total));
@@ -55,7 +57,10 @@ export function demoActivityByDate({ progress, tasks }: Pick<Demo, 'progress' | 
   for (const [key, entry] of Object.entries(progress)) {
     const task = tasks.find(task => task.id === key);
     const [scope, subjectId, topicId] = key.split(':');
-    const resource = task ? taskResource(task) : scope === 'free' ? learningResource(subjectId, topicId) : undefined;
+    // A combined Free study key lists its topics as a+b+c.
+    const resource = task ? taskResource(task) : scope !== 'free' ? undefined : topicId?.includes('+')
+      ? combineResources(topicId.split('+').flatMap(id => { const own = learningResource(subjectId, id); return own ? [{ title: id, resource: own }] : []; }))
+      : learningResource(subjectId, topicId);
     for (const activity of activities) {
       if (!activityComplete(entry, activity, resource)) continue;
       breakdown[activity] = (breakdown[activity] ?? 0) + 1;

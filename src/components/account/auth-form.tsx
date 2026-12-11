@@ -7,7 +7,7 @@ import type { AuthActionState, AuthMode } from '@/lib/account-auth';
 const labels = { register: 'Create account', login: 'Sign in', forgot: 'Send reset link', reset: 'Save password' };
 const initial: AuthActionState = {};
 
-export function AuthForm({ mode, available }: { mode: AuthMode; available: boolean }) {
+export function AuthForm({ mode, available, next }: { mode: AuthMode; available: boolean; next?: string }) {
   const [result, submit, pending] = useActionState(submitAuth.bind(null, mode), initial);
   const [visible, setVisible] = useState(false);
   const [address, setAddress] = useState('');
@@ -33,6 +33,7 @@ export function AuthForm({ mode, available }: { mode: AuthMode; available: boole
     {invalidEmail && <p id="invalid-auth-email" role="alert" className="auth-feedback auth-error">Enter a valid email address and check for typos.</p>}
     {result.error && !invalidEmail && <p role="alert" className="auth-feedback auth-error">{result.error}</p>}
     {result.message && <p role="status" className="auth-feedback auth-success">{result.message}</p>}
+    {mode === 'login' && next && <input type="hidden" name="next" value={next} />}
     <button className="button entry-primary" type="submit" disabled={!available || pending}>{pending ? 'Submitting…' : labels[mode]}</button>
   </form>;
 }

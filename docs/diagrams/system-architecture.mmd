@@ -1,0 +1,20 @@
+%% Source: docs/ARCHITECTURE.md
+flowchart TB
+  subgraph Browser["Browser"]
+    direction LR
+    UI["Pages and shared components<br/>Home, Study, Subjects, Calendar, Profile"] --> DE["Demo adapter<br/>demo-engine.ts"] --> LS[("Browser storage<br/>demo state")]
+  end
+  subgraph Next["Next.js on Node.js"]
+    direction LR
+    PX["Proxy: session refresh,<br/>protected /account routes"] --> RSC["Server Components<br/>and Server Actions"] --> ENG["Mastery, planner and<br/>gamification engines"]
+    RH["Route Handlers: materials,<br/>analysis, resources, assessments"] --> INF["Inference client<br/>(server-only) + Zod"]
+    RH --> WK["PDF.js worker thread"]
+  end
+  subgraph SB["Supabase"]
+    direction LR
+    AU["Auth"] ~~~ PG[("PostgreSQL<br/>RLS and security-definer functions")] ~~~ ST[("Storage<br/>private study-materials bucket")]
+  end
+  FW["Fireworks AI<br/>chat completions"]
+  Browser -->|"/account pages and API requests"| Next
+  Next -->|"user session, publishable key"| SB
+  Next -->|"explicit AI actions"| FW

@@ -1,0 +1,27 @@
+.notes-markdown { display: grid; gap: 10px; max-width: 72ch; }
+.notes-markdown h3 { margin-top: 12px; font-size: 1.12rem; }
+.notes-markdown h4 { margin-top: 6px; font-size: 1rem; }
+.notes-markdown p, .notes-markdown li { line-height: 1.7; }
+.notes-markdown p { margin-bottom: 0; }
+.notes-markdown ul, .notes-markdown ol { display: grid; gap: 4px; padding-inline-start: 1.3rem; }
+.notes-markdown ul { list-style: disc; }
+.notes-markdown ol { list-style: decimal; }
+.notes-markdown blockquote { border-inline-start: 3px solid var(--accent); background: var(--subtle); border-radius: 10px; padding: 10px 14px; }
+.notes-markdown code { font-size: .92em; background: var(--subtle); border-radius: 6px; padding: 1px 5px; }
+.notes-code, .notes-formula { overflow-x: auto; background: var(--subtle); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+.notes-code code, .notes-formula code { background: none; padding: 0; white-space: pre; }
+.notes-formula { text-align: center; font-size: 1.05rem; }
+.notes-table { overflow-x: auto; }
+.notes-table table { border-collapse: collapse; min-width: 100%; }
+.notes-table th, .notes-table td { border: 1px solid var(--border); padding: 7px 10px; text-align: left; vertical-align: top; }
+.notes-table th { background: var(--subtle); }
+.notes-cite { font-size: .72em; margin-inline-start: 2px; }
+.notes-cite a { color: var(--accent-ink); text-decoration: none; }
+.notes-cite[data-removed] a { color: var(--muted); text-decoration: line-through; }
+.notes-sources { margin-top: -4px; }
+.notes-source-list ol { list-style: decimal; padding-inline-start: 1.3rem; margin-top: 8px; }
+.resource-editor textarea { min-height: 18rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9rem; line-height: 1.55; }
+.card-editor { display: grid; gap: 8px; border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+.card-editor textarea { min-height: 4.5rem; }
+@media (prefers-reduced-motion: no-preference) { .flashcard strong { animation: card-fade 160ms ease; } }
+@keyframes card-fade { from { opacity: .35; } to { opacity: 1; } }

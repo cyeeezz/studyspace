@@ -9,7 +9,7 @@ Milestone 2C is accepted. The project owner manually verified the hosted Supabas
 | Write protection | Hosted cross-account write protection and the positive ownership controls passed. |
 | Cleanup | The rollback and cleanup of temporary security test records succeeded. |
 
-The hosted results are the owner's report. Codex did not execute the hosted checks or capture raw SQL output.
+The hosted results are the owner's report. The AI coding assistant did not execute the hosted checks or capture raw SQL output.
 
 ## Database audit
 
@@ -58,4 +58,103 @@ Final backup verification passed ESLint, strict TypeScript, all 20 Vitest tests,
 
 ## Remaining limitations
 
-Hosted infrastructure logging was outside the review. Personal learning content, uploads, storage policies, inference and planning remain future work. The deferred exam uniqueness decision remains as described above.
+Hosted infrastructure logging was outside the review. The accepted Milestone 2C hosted checks cover the original workspace schema. The 3B document and Storage migration requires separate hosted verification. The deferred exam uniqueness decision remains as described above.
+
+## Milestone 3B · Document isolation
+
+The owner reported applying the migration and manually confirming real upload and text extraction in their authenticated hosted workspace. The owner's policy screenshot shows the four named table policies and three named Storage policies. The screenshot does not independently establish the RLS enable flags, bucket privacy settings or runtime tenant isolation.
+
+The disposable PostgreSQL rehearsal used two synthetic authenticated users and an anonymous role. It checked positive ownership, rejection of foreign subject and object references, denied cross-account reads and changes, lease and chunk integrity, and deletion with dependent chunk cleanup. Playwright exercised the private workspace workflow with mocked Auth and Storage HTTP and actual metadata/chunk persistence via disposable PostgreSQL/PostgREST.
+
+The source review found no raw document logging in the Materials route, data layer or parser worker. The worker's output streams are discarded. The server-only data layer uses the signed-in user's Supabase client, and Materials responses opt out of shared caching. Hosted provider logs were outside this review.
+
+The hosted 3B checks passed on 11 December 2026. See [hosted checks](#hosted-checks-on-11-december-2026).
+
+## Milestone 3C · Topic analysis
+
+The analysis migration was rehearsed with two disposable authenticated identities and an anonymous role. Owner-scoped reservation and citation access, concurrent and duplicate reservation behaviour, cooldown, blocked foreign subject/chunk selection, atomic cycle rejection, idempotent confirmation, and preservation of manually edited topic positions passed. This is disposable database evidence. Hosted 3C migration and live inference remain pending.
+
+## Hosted checks on 11 December 2026
+
+Run against the hosted project from Windows localhost. "Automated" means read-only requests sent from the signed-in or cookie-less browser by the AI coding assistant through the application routes; "Manual" means the owner's own observation.
+
+| Check | Method | Result |
+|---|---|---|
+| Account A and B subjects and materials stay separate | Manual (owner, both accounts) | Pass |
+| B requests A's materials list, passages, stored file and 3C analysis by ID | Automated (signed in as B) | Pass: HTTP 404, no content |
+| B requests A's passages and file inside B's own subject | Automated (signed in as B) | Pass: HTTP 404 `That material is unavailable.` |
+| B opens a saved analysis by ID | Automated (made-up run ID; A's real run ID was not used) | Pass: HTTP 404 |
+| Signed-out requests for A's materials, passages, file and analyses | Automated (no cookies) | Pass: HTTP 401 |
+| Analysis allowance table not readable or writable by users | Automated (disposable PostgreSQL) | Pass |
+| Development allowance applied to the owner account only | Automated (owner session reads limit 10) | Pass |
+
+These application-route probes exercise the hosted boundary, including RLS on the ordinary-role client; direct Storage API write denial remains covered by the disposable policy rehearsal.
+
+The remaining [hosted checklist](MATERIALS.md#remaining-hosted-security-checks) items then passed with a synthetic 226-byte TXT file uploaded by Account A to a test subject. No real learning material was used, and project and account identifiers are omitted here.
+
+| Check | Method | Result |
+|---|---|---|
+| RLS enabled on `documents`, `document_chunks`, `topic_analysis_runs`, `topic_material_sources`, `topic_analysis_allowances` | Manual, read-only SQL inventory | Pass: all `true` |
+| `study-materials` bucket private, 3 MiB limit, PDF/TXT only | Manual, read-only SQL inventory | Pass: `public = false`, `3145728`, `application/pdf`, `text/plain` |
+| Storage policies on `storage.objects` | Manual, read-only SQL inventory | Pass: only `materials_insert`, `materials_select`, `materials_delete`, each for `authenticated` |
+| Signed-out bare Storage URLs for A's object | Manual, private browser window | Pass: public endpoint HTTP 404 `Bucket not found`; authenticated endpoint HTTP 400 missing authorisation; no bytes |
+| B's ordinary role (`authenticated` with B's JWT claims) reads A's object, document and chunks, marks the document for deletion and calls `remove_material_record` | Manual SQL run by the owner, rolled back | Pass: 0, 0, 0 rows, 0 rows updated, `false` |
+| Positive control with A's claims in the same probe | Manual SQL run by the owner, rolled back | Pass: object 1, document 1, chunks 1, update allowed, removal refused while the object exists |
+| B deletes A's file through the application, under A's subject and under B's own subject | Automated (AI coding assistant, signed in as B) | Pass: HTTP 404 both; A then downloaded all 226 bytes unchanged |
+| A deletes the file through the application | Manual delete, then read-only SQL and automated download | Pass: 0 document rows, 0 chunk rows, 0 Storage objects; old download link HTTP 404 |
+
+Milestone 3 hosted security verification is complete. No security issue was found.
+
+## Milestone 4A · Learning resources
+
+Run on 11 December 2026 against the hosted project from Windows localhost, after the owner applied migration 5. No AI request was made and no learning resource was created, changed or regenerated.
+
+| Check | Method | Result |
+|---|---|---|
+| Signed-out read, generate, save notes and record review | Automated, cookie-less browser requests | Pass: HTTP 401 |
+| Owner requests a topic under another subject, a made-up topic, notes, card, draft or resource | Automated, signed in | Pass: HTTP 404, no content |
+| Unknown action | Automated, signed in | Pass: HTTP 400 |
+| RLS, select-only policies and no write grants on the seven learning-resource tables; no anonymous execution of the RPCs | Owner-run [probe](../supabase/tests/hosted_learning_resources_probe.sql) | Pass |
+| Account B reads, directly writes and calls every write RPC against Account A's notes, deck, card and latest run | Owner-run probe, rolled back | Pass: 0 rows, writes denied, every RPC refused |
+| Positive control with Account A's claims | Owner-run probe | Pass: own resources and cards visible |
+| Saved notes, deck and pending draft persist across reloads | Automated, signed in | Pass |
+
+The probe was rehearsed on disposable PostgreSQL, including injected leaks that it reported, and leaves every row unchanged. Project and account identifiers are omitted. No security issue was found.
+
+## Milestone 4B · Assessments
+
+Run on 11 December 2026 against the hosted project after the owner applied migration 6. No AI request was made and no assessment was created, changed or regenerated.
+
+| Check | Method | Result |
+|---|---|---|
+| RLS and no write grants on the nine assessment tables; no anonymous execution of the assessment functions | Owner-run [probe](../supabase/tests/hosted_assessments_probe.sql) | Pass |
+| Answer keys have no client grant or policy and are not readable directly, even by their owner; generation runs store no keys | Owner-run probe | Pass |
+| Account B reads, inserts or edits marks, and calls start, save, check, submit, review, archive and reserve against Account A's assessments | Owner-run probe, rolled back | Pass: 0 rows, writes denied, every function refused |
+| Positive control with Account A's claims | Owner-run probe | Pass: own assessments, questions and attempts visible |
+| Diagnostic answers hidden until submission; practice keys only after checking; pending written marks not counted | Live owner test and disposable PostgreSQL | Pass |
+
+The probe was rehearsed on disposable PostgreSQL, including injected leaks that it reported, and leaves every row unchanged. Project and account identifiers are omitted. No security issue was found.
+
+## Milestone 4C · Written-answer marking
+
+Run on 11 December 2026 against the hosted project after the owner applied migration 7. No AI request was made and no mark was changed.
+
+| Check | Method | Result |
+|---|---|---|
+| No anonymous execution of the three marking functions; no client write grants on `assessment_answers` | Owner-run [probe](../supabase/tests/hosted_marking_probe.sql) | Pass |
+| Every AI-marked answer's marks equal its criteria total; no marks above the maximum; marking runs store no answer text | Owner-run probe | Pass |
+| The owner cannot write marks directly | Owner-run probe, rolled back | Pass: denied |
+| Account B reads A's answers, runs rule marking, reserves or finishes marking, or writes marks on A's attempt | Owner-run probe, rolled back | Pass: 0 rows, every function refused, writes denied |
+
+The probe was rehearsed on disposable PostgreSQL, including injected faults that it reported, and leaves every row unchanged. Marking functions still run with the student's own session, so a student calling them directly could only record marks on their own pending answers (see [assessments](ASSESSMENTS.md#written-answer-marking-milestone-4c)). No other security issue was found.
+
+## Hosted schema and plan verification (12 December 2026)
+
+The owner ran both read-only probes in the hosted Supabase SQL Editor and reported the expected successful results. These are the owner's reported results; no raw output was captured in the repository.
+
+| Check | Method | Result |
+| --- | --- | --- |
+| `supabase/tests/hosted_schema_verification.sql`: migrations 1–9 present, with tables, columns, functions and signatures, RLS and policies, indexes, constraints, triggers, and table, column and function permissions | Owner, hosted SQL Editor | Pass |
+| `supabase/tests/hosted_plan_probe.sql`: study-plan isolation between two accounts and anonymous denial, leaving data unchanged | Owner, hosted SQL Editor | Pass |
+
+Because the schema verification passed, including its function-permission checks, the conditional `supabase/corrections/revoke_anon_function_execute.sql` was not needed. Hosted security acceptance of the study plan (migration 9) is complete.

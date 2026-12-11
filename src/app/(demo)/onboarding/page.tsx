@@ -3,10 +3,10 @@
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { DemoRoutine } from '@/components/demo-routine';
-import { SetupFrame } from '@/components/setup-frame';
+import { FirstWeek, SetupFrame } from '@/components/setup-frame';
 import { SetupProfileFields, SetupSubjectFields } from '@/components/personal/setup-fields';
 import { useDemo } from '@/components/provider';
-import { format, fromKey, profileSample } from '@/lib/demo';
+import { addDays, dateKey, demoDay, format, fromKey, profileSample } from '@/lib/demo';
 import { demoRoutine } from '@/lib/demo-routine';
 import { seedGraph } from '@/lib/graph';
 import { examInput, profileInput, subjectInput, topicInput } from '@/lib/personal-workspace';
@@ -19,6 +19,7 @@ export default function DemoSetup() {
   const saved = state.setup;
   const stage = view ?? saved?.stage ?? 1;
   const subject = state.subjects.find(item => item.id === saved?.firstSubjectId);
+  const week = state.tasks.filter(task => task.date >= demoDay && task.date <= dateKey(addDays(fromKey(demoDay), 6)));
   const topics = subject ? (state.graphs[subject.id] ?? seedGraph(subject)).topics : [];
 
   function go(next: number) {
@@ -73,7 +74,7 @@ export default function DemoSetup() {
     }
   }
 
-  return <SetupFrame stage={stage} exit="/">
+  return <SetupFrame stage={stage} exit="/demo">
     {stage === 1 && <form className="stack personal-form" onSubmit={event => save(event, 'profile')}>
       <SetupProfileFields suggestion={profileSample.name} profile={{ display_name: saved?.name ?? '', timezone: saved?.timezone ?? 'UTC', appearance: state.dark ? 'dark' : 'light' }} />
       <button className="button primary">Continue</button>
@@ -95,9 +96,9 @@ export default function DemoSetup() {
       <div className="setup-actions"><button className="button" onClick={() => go(2)}>Back</button><button className="button primary" onClick={() => go(4)}>{subject ? 'Continue' : 'Skip for now'}</button></div>
     </>}
     {stage === 4 && <>
-      <dl className="setup-review"><div><dt>About you</dt><dd>{saved?.name}</dd></div><div><dt>Study routine</dt><dd>{routineDescription(demoRoutine(state))}</dd></div><div><dt>First subject</dt><dd>{subject?.name ?? 'Skipped'}{subject?.extraExams?.map(exam => <small className="block" key={exam.id}>{exam.title} · {format(fromKey(exam.date), { dateStyle: 'medium' })}</small>)}</dd></div></dl>
+      <dl className="setup-review"><div><dt>About you</dt><dd>{saved?.name}</dd></div><div><dt>Study routine</dt><dd>{routineDescription(demoRoutine(state))}</dd></div><div><dt>First subject</dt><dd>{subject?.name ?? 'Skipped'}{subject?.extraExams?.map(exam => <small className="block" key={exam.id}>{exam.title} · {format(fromKey(exam.date), { dateStyle: 'medium' })}</small>)}</dd></div><FirstWeek sample sessions={week.length} minutes={week.reduce((sum, task) => sum + task.minutes, 0)} /></dl>
       <div className="row wrap"><Link className="text-link" href="/study?diagnostic=1">Try a sample diagnostic</Link></div>
-      <div className="setup-actions"><button className="button" onClick={() => go(3)}>Back</button><Link className="button primary" href="/">Enter Studyspace</Link></div>
+      <div className="setup-actions"><button className="button" onClick={() => go(3)}>Back</button><Link className="button primary" href="/demo">Enter Studyspace</Link></div>
     </>}
     {error && <p role="alert" className="danger">{error}</p>}
   </SetupFrame>;

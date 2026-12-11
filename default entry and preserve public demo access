@@ -1,0 +1,17 @@
+ README.md                             |  2 [32m+[m[31m-[m
+ docs/DEVELOPMENT_PLAN.md              |  2 [32m+[m[31m-[m
+ docs/HANDOVER.md                      |  2 [32m+[m[31m-[m
+ docs/SETUP.md                         |  4 [32m+[m[31m--[m
+ src/app/(account)/layout.tsx          |  2 [32m+[m[31m-[m
+ src/app/(account)/welcome/page.tsx    | 61 [32m++[m[31m---------------------------------[m
+ src/app/(demo)/onboarding/page.tsx    |  4 [32m+[m[31m--[m
+ src/app/(demo)/page.tsx               | 26 [31m---------------[m
+ src/components/personal/workspace.tsx |  2 [32m+[m[31m-[m
+ src/components/shell.tsx              |  8 [32m++[m[31m---[m
+ src/components/study.tsx              |  2 [32m+[m[31m-[m
+ src/proxy.ts                          |  2 [32m+[m[31m-[m
+ tests/account-mock.spec.ts            |  8 [32m+++++[m
+ tests/account.spec.ts                 | 11 [32m++++[m[31m---[m
+ tests/refinement.spec.ts              |  2 [32m+[m[31m-[m
+ tests/workspace.spec.ts               |  7 [32m++[m[31m--[m
+ 16 files changed, 39 insertions(+), 106 deletions(-)

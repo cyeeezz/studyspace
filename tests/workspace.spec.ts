@@ -4,16 +4,16 @@ for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]]) {
   test(`all routes and the dock fit at ${width} × ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/');
+    await page.goto('/demo');
     await expect(page.locator('.workspace')).toHaveAttribute('data-ready', 'true');
     for (const [label, heading] of [['Home', 'Good morning, Maya'], ['Study', 'Study'], ['Subjects', 'Subjects'], ['Calendar', 'Calendar'], ['Profile', 'Profile']]) {
-      const link = page.getByRole('navigation').getByRole('link', { name: label, exact: true });
+      const link = page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: label, exact: true });
       await link.click();
       await expect(link).toHaveAttribute('aria-current', 'page');
       await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
       const geometry = await page.evaluate(() => {
         const main = document.querySelector('.scroll-area')!;
-        const dock = document.querySelector('nav')!;
+        const dock = document.querySelector('nav.dock')!;
         return { overflow: document.documentElement.scrollWidth > innerWidth, footerClearance: dock.getBoundingClientRect().top - main.getBoundingClientRect().bottom, motion: getComputedStyle(dock.firstElementChild!).transitionDuration };
       });
       expect(geometry.overflow).toBe(false);
@@ -33,11 +33,13 @@ for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]]) {
     await expect(page.getByRole('heading', { name: 'Let’s make it yours.' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     if (process.env.STUDY_SCREENSHOTS) await page.screenshot({ path: `${process.env.STUDY_SCREENSHOTS}/setup-${width}.png` });
+    await page.getByRole('link', { name: 'Leave setup' }).click();
+    await expect(page).toHaveURL('/demo');
   });
 }
 
 test('keyboard navigation exposes focus and a skip link', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/demo');
   await expect(page.locator('.workspace')).toHaveAttribute('data-ready', 'true');
   await page.keyboard.press('Tab');
   const skip = page.getByRole('link', { name: 'Skip to content' });
@@ -76,7 +78,7 @@ test('subject edit, file selection and calendar rescheduling', async ({ page }) 
   await expect(page.getByText('Demo selection saved.')).toBeVisible();
   await page.getByRole('navigation').getByRole('link', { name: 'Calendar' }).click();
   await page.getByRole('button', { name: 'Month', exact: true }).click();
-  await page.locator('summary').filter({ hasText: 'Quadratic equations' }).click();
+  await page.locator('summary').filter({ hasText: 'Differentiation' }).first().click();
   await page.getByRole('button', { name: 'Move task' }).click();
   await page.getByLabel('New date').fill('2026-12-13');
   await page.getByRole('button', { name: 'Save new date' }).click();
@@ -106,6 +108,7 @@ test('setup preview can be completed without optional material', async ({ page }
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('heading', { name: 'You’re ready.' })).toBeVisible();
   await page.getByRole('link', { name: 'Enter Studyspace' }).click();
+  await expect(page).toHaveURL('/demo');
   await page.getByRole('navigation').getByRole('link', { name: 'Subjects' }).click();
   await expect(page.getByRole('button', { name: /History Not assessed/ })).toBeVisible();
   await page.goto('/profile');

@@ -1,0 +1,13 @@
+%% Source: docs/ARCHITECTURE.md
+flowchart TB
+  IN["Digital PDF or UTF-8 text file (3 MiB max),<br/>or pasted text"] --> VAL["Validate type, size, bytes and hash;<br/>check the subject belongs to the student"]
+  VAL --> SAVE["Store under a registered private path<br/>(Storage) and register the document"]
+  SAVE --> EXT["Extract text: PDF.js worker<br/>(40 pages, 15 s) or UTF-8 decode"]
+  EXT --> CH["Deterministic overlapping chunks<br/>with page and character offsets"]
+  CH --> SEL["Student selects up to 3 documents<br/>(18 chunks, 14,000 characters)"]
+  SEL --> AN["AI topic analysis:<br/>one bounded request"]
+  AN --> VAL2["Zod schema and source-membership<br/>checks on every citation"]
+  VAL2 --> DRAFT["Saved, editable draft"]
+  DRAFT --> REV["Student edits, excludes<br/>and confirms"]
+  REV --> MAP["Atomic confirmation: topics, prerequisite<br/>and related links, source links"]
+  MAP --> GEN["Source-grounded notes, flashcards<br/>and questions with citations"]

@@ -37,7 +37,8 @@ test('calendar ranges, mouse and keyboard details, dark appearance and dated com
   await page.getByRole('button', { name: 'Light', exact: true }).click();
   await page.getByRole('button', { name: 'Close dialog' }).click();
 
-  await page.goto('/study?task=membranes');
+  // Today's planner session for Memory and recall assigns notes only.
+  await page.goto('/study?task=psychology-1:2026-12-10');
   await expect(page.locator('.workspace')).toHaveAttribute('data-ready', 'true');
   await page.getByRole('button', { name: 'Mark as reviewed' }).click();
   await page.getByRole('button', { name: 'View session summary' }).click();
@@ -47,7 +48,7 @@ test('calendar ranges, mouse and keyboard details, dark appearance and dated com
   await expect(details).toContainText('Notes 1');
   await page.reload();
   await expect(details).toContainText('5 completed activities');
-  await page.goto('/study?task=membranes');
+  await page.goto('/study?task=psychology-1:2026-12-10');
   await expect(page.getByText('Session complete. Your plan has been updated.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Finish session' })).toHaveCount(0);
   await page.getByRole('navigation').getByRole('link', { name: 'Profile' }).click();

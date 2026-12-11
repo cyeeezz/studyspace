@@ -58,3 +58,16 @@ export function authError(error: { code?: string; status?: number }, mode: AuthM
   if (mode === 'login') return 'The email or password was incorrect.';
   return 'We couldn’t complete this request. Check your details and try again.';
 }
+
+// Return-to-page after sign-in. Only same-site personal workspace paths are accepted: anything absolute,
+// protocol-relative, with a backslash or control character, or outside /account is rejected (no open redirects).
+export const returnPathHeader = 'x-studyspace-path';
+export function safeReturnPath(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.length > 512 || /[\\\u0000-\u001f]/.test(value) || value.startsWith('//')) return null;
+  try {
+    const url = new URL(value, 'http://studyspace.invalid');
+    if (url.origin !== 'http://studyspace.invalid') return null;
+    if (url.pathname !== '/account' && !url.pathname.startsWith('/account/')) return null;
+    return url.pathname + url.search;
+  } catch { return null; }
+}

@@ -16,6 +16,8 @@ export function PersonalForm({ action, children, label, danger, backSubmit, back
     if (pending) return;
     busy.current = false;
     if (state.saved && resetOnSave) formRef.current?.reset();
+    // Lets a surrounding dialog close after a successful save, as the demo's dialogs do.
+    if (state.saved) formRef.current?.dispatchEvent(new CustomEvent('personal-saved', { bubbles: true }));
   }, [pending, state, resetOnSave]);
 
   return <form action={submit} ref={formRef} className="stack personal-form" aria-busy={pending} onSubmit={event => {

@@ -2,11 +2,15 @@
 
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
 import { initial, restoreDemo, type Demo } from '@/lib/demo';
+import { syncDemo } from '@/lib/demo-engine';
 
-const key = 'study-workspace-demo-v1';
+// v2: the plan and mastery come from the real planner and mastery engines (Milestone 6B), so earlier saves restart.
+const key = 'study-workspace-demo-v2';
+// Every state passes through the engines, so mastery and the plan always reflect the demo's evidence.
+const start = syncDemo(initial);
 const hydrationSubscription = () => () => {};
 const listeners = new Set<() => void>();
-let cached = initial;
+let cached = start;
 let lastRaw: string | null | undefined;
 let memoryOnly = false;
 
@@ -20,14 +24,14 @@ function snapshot() {
   try {
     const raw = localStorage.getItem(key);
     if (raw !== lastRaw) {
-      cached = raw ? restoreDemo(JSON.parse(raw)) : initial;
+      cached = raw ? syncDemo(restoreDemo(JSON.parse(raw))) : start;
       lastRaw = raw;
     }
   } catch { return cached; }
   return cached;
 }
 function update(change: (state: Demo) => Demo) {
-  cached = change(snapshot());
+  cached = syncDemo(change(snapshot()));
   try {
     const raw = JSON.stringify(cached);
     localStorage.setItem(key, raw);
@@ -35,9 +39,9 @@ function update(change: (state: Demo) => Demo) {
   } catch { memoryOnly = true; }
   listeners.forEach(listener => listener());
 }
-const Context = createContext({ state: initial, update });
+const Context = createContext({ state: start, update });
 export function DemoProvider({ children }: { children: ReactNode }) {
-  const state = useSyncExternalStore(subscribe, snapshot, () => initial);
+  const state = useSyncExternalStore(subscribe, snapshot, () => start);
   const ready = useSyncExternalStore(hydrationSubscription, () => true, () => false);
   return <Context.Provider value={{ state, update }}><div className="workspace" data-ready={ready} data-theme={state.dark ? 'dark' : 'light'}>{children}</div></Context.Provider>;
 }

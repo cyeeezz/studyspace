@@ -1,0 +1,13 @@
+%% Source: docs/PLANNER.md
+flowchart TB
+  IN["Inputs per topic and student<br/>• mastery and state<br/>• evidence confidence and coverage<br/>• exam dates<br/>• routine minutes, weekly limit, session length<br/>• prerequisite links<br/>• review dates, recent notes, recall ratings<br/>• available notes, flashcards, quizzes, sources"]
+  IN --> P["Priority per topic: weighted mastery gap,<br/>exam urgency, evidence gap, revision,<br/>prerequisite importance"]
+  P --> A["Activities by category<br/>(at most two per session)"]
+  A --> C["Capacity per day: routine minutes,<br/>weekly limit, minus fixed sessions"]
+  C --> S["Place sessions: spread before exams,<br/>subject fairness, repeat gap,<br/>prerequisites first"]
+  S --> SAVE["save_study_plan: replace only planned,<br/>unmoved sessions from today<br/>(revision check)"]
+  SAVE --> DB[("planned_sessions")]
+  DB --> H["Home"] & G["Guided Study"] & K["Calendar"]
+  EV["New learning evidence:<br/>notes, flashcards, quiz attempts"] --> SYNC["sync_study_plan:<br/>done activities and status"]
+  SYNC --> DB
+  EV -->|"changes the inputs hash"| P

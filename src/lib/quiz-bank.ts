@@ -44,8 +44,12 @@ const seeded: QuizQuestion[] = [
   { ...metadata('psychology', 'psychology-1'), ...part('memory-explain', 'Propose one change that turns rereading into spaced retrieval practice.', 'Recall is attempted before checking, and reviews are separated over time.'), type: 'short', model: 'Close the notes and answer a question from memory, then check it. Repeat the exercise on later days.', rubric: rubric(['Includes recall before checking the answer', 1], ['Spreads reviews over time', 1]) },
 ];
 
+const ownResource = (subjectId: string, topicId: string) => demoResources.find(item => item.subjectId === subjectId && item.topicId === topicId);
+
 export function defaultQuiz(resource: LearningResource): QuizQuestion[] {
   const { subjectId, topicId } = resource;
+  // A combined resource's default quiz is each topic's, with bank IDs so every question keeps its own topic.
+  if (resource.topicIds) return resource.topicIds.flatMap(id => { const own = ownResource(subjectId, id); return own ? defaultQuiz(own).map(question => ({ ...question, id: `${id}-${question.id}` })) : []; });
   return resource.questions.map((question, index) => ({
     ...metadata(subjectId, topicId), ...part(question.id, question.question, question.explanation, index === 0 ? 'Easy' : 'Medium'),
     type: 'multiple-choice', marks: 1, options: question.choices.map((label, position) => ({ id: String(position), label })), correct: [String(question.answer)],
@@ -54,6 +58,8 @@ export function defaultQuiz(resource: LearningResource): QuizQuestion[] {
 
 export function quizBank(resource: LearningResource): QuizQuestion[] {
   const { subjectId, topicId } = resource;
+  // A combined Free study resource draws on each of its topics' banks.
+  if (resource.topicIds) return resource.topicIds.flatMap(id => { const own = ownResource(subjectId, id); return own ? quizBank(own) : []; });
   return [...seeded.filter(question => question.subjectId === subjectId && question.topicId === topicId),
     ...defaultQuiz(resource).map(question => ({ ...question, id: `${topicId}-${question.id}` }))];
 }

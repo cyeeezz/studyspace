@@ -8,6 +8,7 @@ Read the [product spec](docs/PRODUCT_SPEC.md), [architecture](docs/ARCHITECTURE.
 - Commit only placeholder configuration. Ignore local environment files when scaffolding. Keep Fireworks credentials on the server and use user-scoped Supabase clients for ordinary requests.
 - Preserve document, page and chunk provenance. Treat uploaded text and model output as untrusted. Save validated AI results, require review for topic changes and preserve user edits.
 - Use seeded demo data and mocked provider responses for routine checks. Report exactly what ran, any unverified behavior and simple manual steps for the owner.
+- Commit messages describe the actual implementation changes professionally. Add no AI assistant `Co-Authored-By` trailers, session links, generated-by signatures or assistant branding to commits, pull requests, documentation or metadata. Preserve the configured human Git author and committer identities. Keep legitimate technical references to AI models and inference providers, licences and required AI usage disclosures.
 - Use the independent Studyspace working identity, UK English and the visual tokens in the design system. Keep inference-provider details in developer documentation and configuration. Do not connect paid or live services during Milestone 1.
 
 <!-- BEGIN:nextjs-agent-rules -->

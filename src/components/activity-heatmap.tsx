@@ -9,9 +9,10 @@ const ranges = [{ months: 3, label: '3 months' }, { months: 6, label: '6 months'
 const weekdays = ['Mon', '', 'Wed', '', 'Fri', '', ''];
 const empty: DayActivity = { total: 0, sample: 0 };
 const steps: Record<string, number> = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 };
-const breakdownLabels = { Notes: 'Notes', Flashcards: 'Flashcard sets', Quiz: 'Quizzes' } as const;
+const breakdownLabels = { Notes: 'Notes', Flashcards: 'Flashcard sets', Quiz: 'Quizzes', Diagnostic: 'Diagnostics' } as const;
 
-export function ActivityHeatmap({ end, byDate }: { end: string; byDate: ReadonlyMap<string, DayActivity> }) {
+// Shared by the demo (illustrative history) and the personal Profile (persisted learning activity only).
+export function ActivityHeatmap({ end, byDate, caption = 'Demo history', emptyMessage }: { end: string; byDate: ReadonlyMap<string, DayActivity>; caption?: string; emptyMessage?: string }) {
   const [range, setRange] = useState<ActivityRange>(6);
   const [selected, setSelected] = useState(end);
   const [hovered, setHovered] = useState<string>();
@@ -44,7 +45,7 @@ export function ActivityHeatmap({ end, byDate }: { end: string; byDate: Readonly
 
   return <section className="card stack" aria-labelledby="study-activity-heading">
     <div className="row spread wrap">
-      <div><h2 id="study-activity-heading">Study activity</h2><p className={styles.rangeLine}>{rangeLabel} <span aria-hidden>·</span> Demo history</p></div>
+      <div><h2 id="study-activity-heading">Study activity</h2><p className={styles.rangeLine}>{rangeLabel} <span aria-hidden>·</span> {caption}</p></div>
       <div className={styles.ranges} role="group" aria-label="Activity date range">
         {ranges.map(({ months, label }) => <button key={months} type="button" aria-pressed={range === months} onClick={() => {
           setHovered(undefined); setFocused(undefined); setSelected(selectedDay < activityCalendar(end, months).start ? end : selectedDay); setRange(months);
@@ -77,6 +78,7 @@ export function ActivityHeatmap({ end, byDate }: { end: string; byDate: Readonly
         </div>
       </div>
     </div>
+    {emptyMessage && <p className={styles.empty}>{emptyMessage}</p>}
     <div className={styles.legend} aria-label="Activity intensity from zero to four or more completed activities">
       <span>Less</span>{[0, 1, 2, 3, 4].map(level => <span key={level} className={styles.cell} data-level={level} aria-hidden="true" />)}<span>More</span>
     </div>
@@ -88,6 +90,7 @@ export function ActivityHeatmap({ end, byDate }: { end: string; byDate: Readonly
           const count = details.breakdown?.[kind];
           return count ? <span key={kind}>{breakdownLabels[kind]} <strong>{count}</strong></span> : null;
         })}
+        {details.cards ? <span>Cards rated <strong>{details.cards}</strong></span> : null}
         {details.xp !== undefined && <span>XP earned <strong>{details.xp}</strong></span>}
       </div>
     </div>

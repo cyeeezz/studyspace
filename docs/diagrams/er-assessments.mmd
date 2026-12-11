@@ -1,0 +1,13 @@
+%% Source: docs/DATABASE_SCHEMA.md
+erDiagram
+  subjects ||--o{ assessments : has
+  assessments ||--o{ assessment_versions : versions
+  assessments ||--o{ assessment_topics : covers
+  topics ||--o{ assessment_topics : "assessed by"
+  assessment_versions ||--o{ assessment_questions : contains
+  assessment_questions ||--|| assessment_answer_keys : "private key"
+  assessment_questions ||--o{ assessment_citations : cites
+  assessments ||--o{ assessment_attempts : attempted
+  assessment_attempts ||--o{ assessment_answers : answers
+  assessment_questions ||--o{ assessment_answers : answered
+  assessment_attempts ||--o{ assessment_events : "event log"

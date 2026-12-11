@@ -67,6 +67,16 @@ describe("server inference", () => {
     });
   });
 
+  it("turns off model thinking only when a request asks for it", async () => {
+    fetchMock.mockResolvedValueOnce(completion(JSON.stringify({ definition: "Water movement." })));
+    await createInferenceClient().generateJson({ ...request, reasoningEffort: "none" }, schema);
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({ reasoning_effort: "none", max_tokens: 120 });
+    fetchMock.mockResolvedValueOnce(completion("Water movement."));
+    await createInferenceClient().generateText({ ...request, reasoningEffort: "low" });
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toMatchObject({ reasoning_effort: "low" });
+    await expect(createInferenceClient().generateText({ ...request, reasoningEffort: "max" as "low" })).rejects.toMatchObject({ code: "request" });
+  });
+
   it.each(["not JSON", '{"definition":3}', '{"definition":"Valid","extra":"unexpected"}'])(
     "rejects invalid structured data (%s)",
     async (content) => {

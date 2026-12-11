@@ -1,0 +1,17 @@
+%% Source: README.md
+flowchart TB
+  subgraph Prepare["1 · Prepare your materials"]
+    direction LR
+    A["Upload PDF or text,<br/>or paste notes"] --> B["Extract text with<br/>page references"] --> C["AI topic analysis<br/>with citations"] --> D["Review and<br/>confirm topics"]
+  end
+  subgraph Learn["2 · Learn and practise"]
+    direction LR
+    E["Knowledge map"] --> F["Notes and<br/>flashcards"] --> G["Quizzes and optional<br/>diagnostic"] --> H["Automatic and<br/>AI-assisted marking"]
+  end
+  subgraph Adapt["3 · Adapt"]
+    direction LR
+    I["Estimated mastery and<br/>evidence confidence"] --> J["Adaptive seven-day<br/>study plan"]
+  end
+  Prepare --> Learn
+  Learn -->|"marked answers become evidence"| Adapt
+  Adapt -.->|"next sessions target the weakest<br/>and most urgent topics"| Learn

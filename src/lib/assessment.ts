@@ -11,7 +11,7 @@ export type Option = { id: string; label: string };
 export type RubricPoint = { id: string; label: string; marks: number };
 export type WrittenQuestion = Base & { type: 'short' | 'long'; model: string; rubric: RubricPoint[] };
 export type LeafQuestion = WrittenQuestion | (Base & { marks: number } & (
-  | { type: 'multiple-choice' | 'multiple-select' | 'boolean'; options: Option[]; correct: string[] }
+  | { type: 'multiple-choice' | 'multiple-select' | 'boolean'; options: Option[]; correct: string[]; partial?: boolean }
   | { type: 'blank'; blanks: { label: string; accepted: string[]; ignoreCase?: boolean }[] }
   | { type: 'numeric'; value: number; tolerance: number; units?: { label: string; factor: number }[] }
 ));
@@ -52,6 +52,19 @@ export function answersReady(question: LeafQuestion, response?: Response) {
   return hasAnswer(response);
 }
 
+// Deterministic partial credit for multiple select (policy partial-v1), mirroring studyspace_private.mark_part:
+// marks × max(0, correct selected / correct options − incorrect selected / incorrect options), rounded to 2 decimals.
+export function partialSelectMarks(marks: number, correct: string[], optionIds: string[], selected: string[]) {
+  const right = new Set(correct.filter(id => optionIds.includes(id)));
+  const wrong = optionIds.filter(id => !right.has(id));
+  if (!right.size || marks <= 0) return 0;
+  const picked = new Set(selected.filter(id => optionIds.includes(id)));
+  const hits = [...picked].filter(id => right.has(id)).length;
+  const misses = [...picked].filter(id => !right.has(id)).length;
+  const share = Math.max(0, hits / right.size - (wrong.length ? misses / wrong.length : 0));
+  return Math.min(marks, Math.round(marks * share * 100 + Number.EPSILON) / 100);
+}
+
 export function objectiveMarks(question: LeafQuestion, response?: Response): number {
   if (isWritten(question) || !answersReady(question, response)) return 0;
   if (question.type === 'numeric' && Array.isArray(response)) {
@@ -64,6 +77,9 @@ export function objectiveMarks(question: LeafQuestion, response?: Response): num
       const value = response[index].trim();
       return blank.ignoreCase ? answer.toLowerCase() === value.toLowerCase() : answer === value;
     })) ? question.marks : 0;
+  }
+  if (question.type === 'multiple-select' && question.partial) {
+    return partialSelectMarks(question.marks, question.correct, question.options.map(option => option.id), Array.isArray(response) ? response : [String(response)]);
   }
   if ('correct' in question) {
     const selections = new Set(Array.isArray(response) ? response : [response]);

@@ -1,0 +1,13 @@
+%% Source: docs/ARCHITECTURE.md
+flowchart TB
+  V["Visitor"] -->|"/, /study, /subjects …"| DEMO["Demo pages<br/>browser storage only"]
+  V -->|"/account/…"| PX["Proxy refreshes the<br/>Supabase session cookie"]
+  PX --> REQ{"requireAccount:<br/>signed in?"}
+  REQ -->|"no"| LOGIN["/login?notice=required&next=…<br/>(next must be a same-site /account path)"]
+  LOGIN -->|"sign in"| REQ
+  REQ -->|"yes"| SRV["Server Components, actions<br/>and Route Handlers"]
+  SRV -->|"user-scoped client<br/>(publishable key + user session)"| DB[("PostgreSQL")]
+  DB --- RLS["RLS: owner_id = auth.uid()<br/>tables are read-only to clients;<br/>writes via owner-checking functions;<br/>anon has no access"]
+  SRV --> ST[("Private Storage<br/>owner-registered paths, no upsert")]
+  SRV -->|"server-only key"| AI["Inference provider"]
+  KEYS["Answer keys: no client grant;<br/>released only by checking or<br/>reviewing a submitted attempt"] --- DB

@@ -5,7 +5,11 @@ import type { Activity, SessionProgress } from "./learning";
 export const colours = ['blue', 'lavender', 'mint', 'peach', 'pink', 'yellow'] as const;
 export type Colour = typeof colours[number];
 export type Subject = { id: string; name: string; colour: Colour; exam: string; extraExams?: { id: string; title: string; date: string }[]; mastery: number | null; topics: string[] };
-export type Task = { id: string; subject: string; title: string; lessonKey?: string; topicId?: string; activityPlan?: readonly Activity[]; quizPreset?: 'mixed'; type: string; minutes: number; date: string; done: boolean; reason: string };
+export type Task = { id: string; subject: string; title: string; lessonKey?: string; topicId?: string; activityPlan?: readonly Activity[]; quizPreset?: 'mixed'; type: string; minutes: number; date: string; done: boolean; reason: string;
+  // Personal plans only: supporting explanation and lifecycle status (planned, in_progress, completed, skipped, missed).
+  detail?: string; status?: string; progress?: { done: number; total: number };
+  // Demo only: a session the visitor moved; replanning keeps it on that date.
+  pinned?: boolean };
 export type Material = { id: string; subject: string; name: string; sample?: boolean };
 export type Demo = { routine?: Preferences; setup?: { stage: number; name: string; timezone: string; firstSubjectId?: string };  subjects: Subject[]; tasks: Task[]; materials: Material[]; availability: number; duration: number; dark: boolean; reviews: number; quizzes: number; progress: Record<string, SessionProgress>; graphs: Record<string, SubjectGraph> };
 
@@ -42,6 +46,8 @@ export const initial: Demo = {
     { id: 'physics', name: 'Physics', colour: 'peach', mastery: null, exam: '', topics: ['Forces and motion', 'Work and energy'] },
     { id: 'computing', name: 'Computer Science', colour: 'yellow', mastery: null, exam: '', topics: ['Linear search', 'Binary search'] },
   ],
+  // Seed sessions. The adaptive planner replaces every unstarted one on load (see demo-engine.ts); only the completed
+  // sample session is kept, and these entries still supply the curated mixed-format quiz presets for their topics.
   tasks: [
     { id: 'cell', topicId: 'biology-1', activityPlan: ['Notes'], subject: 'biology', title: 'Cell structure', type: 'Review notes', minutes: 20, date: demoDay, done: true, reason: 'This foundational topic supports your upcoming cell membranes review.' },
     { id: 'quadratic', topicId: 'maths-1', activityPlan: ['Notes', 'Flashcards', 'Quiz'], subject: 'maths', title: 'Quadratic equations', type: 'Practice quiz', minutes: 25, date: demoDay, done: false, reason: 'Your last practice suggested revisiting factorisation before your next exam.' },

@@ -1,0 +1,74 @@
+-- CONDITIONAL CORRECTION — do not apply unless supabase/tests/hosted_schema_verification.sql reports
+-- FAIL for "Anonymous role cannot call Studyspace functions". Every Studyspace function in the public schema is
+-- intended for signed-in students only; each migration already revokes EXECUTE from PUBLIC and anon, so this is
+-- expected to be unnecessary. If the check fails, this restores the intended permissions on exactly these 33
+-- functions: signed-out users lose EXECUTE, signed-in users keep it. No data, table, policy or default privilege is
+-- changed, and nothing outside Studyspace's own functions is touched. Apply only with the owner's approval.
+begin;
+revoke execute on function public.claim_material_processing(uuid,uuid,uuid) from public, anon;
+revoke execute on function public.publish_material_chunks(uuid,uuid,integer,integer,jsonb) from public, anon;
+revoke execute on function public.remove_material_record(uuid) from public, anon;
+revoke execute on function public.reserve_topic_analysis(uuid,text,uuid[],boolean) from public, anon;
+revoke execute on function public.finish_topic_analysis(uuid,uuid,jsonb,jsonb,text) from public, anon;
+revoke execute on function public.confirm_topic_analysis(uuid,uuid,jsonb,jsonb) from public, anon;
+revoke execute on function public.topic_analysis_allowance() from public, anon;
+revoke execute on function public.reserve_resource_generation(uuid,uuid,text,text,uuid[],boolean) from public, anon;
+revoke execute on function public.finish_resource_generation(uuid,uuid,jsonb,jsonb,text) from public, anon;
+revoke execute on function public.apply_resource_draft(uuid) from public, anon;
+revoke execute on function public.discard_resource_draft(uuid) from public, anon;
+revoke execute on function public.save_resource_notes(uuid,integer,text) from public, anon;
+revoke execute on function public.save_flashcard(uuid,uuid,text,text) from public, anon;
+revoke execute on function public.archive_flashcard(uuid) from public, anon;
+revoke execute on function public.start_resource_session(uuid) from public, anon;
+revoke execute on function public.record_card_review(uuid,uuid,text,uuid) from public, anon;
+revoke execute on function public.complete_resource_session(uuid) from public, anon;
+revoke execute on function public.resource_generation_allowance() from public, anon;
+revoke execute on function public.reserve_assessment_generation(uuid,text,uuid[],text,uuid[],jsonb,boolean) from public, anon;
+revoke execute on function public.finish_assessment_generation(uuid,uuid,jsonb,jsonb,text) from public, anon;
+revoke execute on function public.start_assessment_attempt(uuid) from public, anon;
+revoke execute on function public.save_assessment_responses(uuid,jsonb) from public, anon;
+revoke execute on function public.check_assessment_question(uuid,uuid,jsonb) from public, anon;
+revoke execute on function public.submit_assessment_attempt(uuid,jsonb) from public, anon;
+revoke execute on function public.review_assessment_attempt(uuid) from public, anon;
+revoke execute on function public.archive_assessment(uuid) from public, anon;
+revoke execute on function public.mark_written_by_rule(uuid) from public, anon;
+revoke execute on function public.reserve_written_marking(uuid,uuid[],text,uuid[]) from public, anon;
+revoke execute on function public.finish_written_marking(uuid,uuid,jsonb,jsonb,text) from public, anon;
+revoke execute on function public.sync_study_plan() from public, anon;
+revoke execute on function public.save_study_plan(integer,text,jsonb,jsonb,date,date,jsonb,boolean) from public, anon;
+revoke execute on function public.move_planned_session(uuid,date) from public, anon;
+revoke execute on function public.skip_planned_session(uuid) from public, anon;
+grant execute on function public.claim_material_processing(uuid,uuid,uuid) to authenticated;
+grant execute on function public.publish_material_chunks(uuid,uuid,integer,integer,jsonb) to authenticated;
+grant execute on function public.remove_material_record(uuid) to authenticated;
+grant execute on function public.reserve_topic_analysis(uuid,text,uuid[],boolean) to authenticated;
+grant execute on function public.finish_topic_analysis(uuid,uuid,jsonb,jsonb,text) to authenticated;
+grant execute on function public.confirm_topic_analysis(uuid,uuid,jsonb,jsonb) to authenticated;
+grant execute on function public.topic_analysis_allowance() to authenticated;
+grant execute on function public.reserve_resource_generation(uuid,uuid,text,text,uuid[],boolean) to authenticated;
+grant execute on function public.finish_resource_generation(uuid,uuid,jsonb,jsonb,text) to authenticated;
+grant execute on function public.apply_resource_draft(uuid) to authenticated;
+grant execute on function public.discard_resource_draft(uuid) to authenticated;
+grant execute on function public.save_resource_notes(uuid,integer,text) to authenticated;
+grant execute on function public.save_flashcard(uuid,uuid,text,text) to authenticated;
+grant execute on function public.archive_flashcard(uuid) to authenticated;
+grant execute on function public.start_resource_session(uuid) to authenticated;
+grant execute on function public.record_card_review(uuid,uuid,text,uuid) to authenticated;
+grant execute on function public.complete_resource_session(uuid) to authenticated;
+grant execute on function public.resource_generation_allowance() to authenticated;
+grant execute on function public.reserve_assessment_generation(uuid,text,uuid[],text,uuid[],jsonb,boolean) to authenticated;
+grant execute on function public.finish_assessment_generation(uuid,uuid,jsonb,jsonb,text) to authenticated;
+grant execute on function public.start_assessment_attempt(uuid) to authenticated;
+grant execute on function public.save_assessment_responses(uuid,jsonb) to authenticated;
+grant execute on function public.check_assessment_question(uuid,uuid,jsonb) to authenticated;
+grant execute on function public.submit_assessment_attempt(uuid,jsonb) to authenticated;
+grant execute on function public.review_assessment_attempt(uuid) to authenticated;
+grant execute on function public.archive_assessment(uuid) to authenticated;
+grant execute on function public.mark_written_by_rule(uuid) to authenticated;
+grant execute on function public.reserve_written_marking(uuid,uuid[],text,uuid[]) to authenticated;
+grant execute on function public.finish_written_marking(uuid,uuid,jsonb,jsonb,text) to authenticated;
+grant execute on function public.sync_study_plan() to authenticated;
+grant execute on function public.save_study_plan(integer,text,jsonb,jsonb,date,date,jsonb,boolean) to authenticated;
+grant execute on function public.move_planned_session(uuid,date) to authenticated;
+grant execute on function public.skip_planned_session(uuid) to authenticated;
+commit;

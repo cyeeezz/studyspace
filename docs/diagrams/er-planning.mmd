@@ -1,0 +1,8 @@
+%% Source: docs/DATABASE_SCHEMA.md
+erDiagram
+  AUTH_USERS ||--o| study_plans : "has one"
+  AUTH_USERS ||--o{ planned_sessions : "is scheduled"
+  topics ||--o{ planned_sessions : "planned for"
+  topics ||--o{ resource_sessions : "notes and flashcard sessions"
+  topics ||--o{ assessment_answers : "marked evidence"
+  assessments ||--o{ assessment_attempts : "submitted attempts"
