@@ -1,4 +1,5 @@
 import type { Subject } from './demo';
+import type { TopicMasteryDetail } from './mastery/engine';
 import { learningResource } from './resources';
 
 export type Topic = {
@@ -9,6 +10,8 @@ export type Topic = {
   summary: string;
   subtopics: string[];
   mastery: number | null;
+  // Personal workspace only: the computed mastery detail for the inspector.
+  masteryView?: TopicMasteryDetail;
   priority: 'High' | 'Medium' | 'Low' | 'Unrated';
   minutes: number | null;
   position: { x: number; y: number };
@@ -51,7 +54,9 @@ export function seedGraph(subject: Subject): SubjectGraph {
   return { topics, edges };
 }
 
-export function relationshipError(graph: SubjectGraph, edge: Omit<Relationship, 'id'>) {
+type GraphShape = { topics: { id: string }[]; edges: Relationship[] };
+
+export function relationshipError(graph: GraphShape, edge: Omit<Relationship, 'id'>) {
   if (!graph.topics.some(topic => topic.id === edge.source) || !graph.topics.some(topic => topic.id === edge.target)) return 'Choose two existing topics.';
   if (edge.source === edge.target) return 'A topic cannot connect to itself.';
   if (graph.edges.some(item => item.kind === edge.kind && ((item.source === edge.source && item.target === edge.target) || (edge.kind === 'related' && item.source === edge.target && item.target === edge.source)))) return 'This relationship already exists.';
@@ -66,4 +71,33 @@ export function relationshipError(graph: SubjectGraph, edge: Omit<Relationship, 
     graph.edges.filter(item => item.kind === 'prerequisite' && item.source === current).forEach(item => pending.push(item.target));
   }
   return '';
+}
+
+// A relationship edit session is saved as one set of changes. An edited relationship gets a new id, so it is a
+// removal of the old record plus an addition; topics are never touched.
+export type RelationshipChanges = { remove: string[]; add: Omit<Relationship, 'id'>[] };
+
+export function relationshipChanges(before: Relationship[], after: Relationship[]): RelationshipChanges {
+  const original = new Set(before.map(edge => edge.id));
+  const kept = new Set(after.map(edge => edge.id));
+  return {
+    remove: before.filter(edge => !kept.has(edge.id)).map(edge => edge.id),
+    add: after.filter(edge => !original.has(edge.id)).map(({ source, target, kind }) => ({ source, target, kind })),
+  };
+}
+
+// Checks the final graph: removals first, then each addition against everything kept or added before it.
+export function relationshipChangesError(graph: GraphShape, changes: RelationshipChanges) {
+  if (changes.remove.some(id => !graph.edges.some(edge => edge.id === id))) return 'A relationship has already been removed. Refresh the map and try again.';
+  let edges = graph.edges.filter(edge => !changes.remove.includes(edge.id));
+  for (const [index, edge] of changes.add.entries()) {
+    const failure = relationshipError({ topics: graph.topics, edges }, edge);
+    if (failure) return failure;
+    edges = [...edges, { ...edge, id: `pending-${index}` }];
+  }
+  return '';
+}
+
+export function describeRelationship(edge: Omit<Relationship, 'id'>, titleOf: (id: string) => string) {
+  return edge.kind === 'related' ? `${titleOf(edge.source)} and ${titleOf(edge.target)} are related` : `${titleOf(edge.source)} is a prerequisite for ${titleOf(edge.target)}`;
 }

@@ -5,8 +5,10 @@ import { useState, type FormEvent } from 'react';
 import { DemoTopicAnalysis } from '@/components/demo-topic-analysis';
 import { MaterialPreview } from '@/components/personal/materials';
 import { useDemo } from '@/components/provider';
-import { Dialog, Progress, Segmented, State } from '@/components/ui';
+import { Dialog, Segmented, State } from '@/components/ui';
 import { SubjectCards, SubjectHeader, SubjectStudyActions, TopicCards, subjectTabs } from '@/components/subject-view';
+import { MasteryBadge, SubjectMasteryBar } from '@/components/mastery-view';
+import { stateFor } from '@/lib/mastery/engine';
 import { KnowledgeMap } from '@/components/knowledge-map';
 import { colours, format, fromKey, subjectExams, type Colour, type Subject } from '@/lib/demo';
 import { learningResource } from '@/lib/resources';
@@ -41,9 +43,10 @@ export default function Subjects() {
     <div className="page-head row spread"><div><h1>Subjects</h1><p>Organise your topics, materials and exams.</p></div><button className="button primary" onClick={() => setEditor('add')}><Plus size={18} /> Add subject</button></div>
     <SubjectCards items={state.subjects} selected={subject?.id} onSelect={id => { setSelected(id); setNotice(''); }} />
     {subject && <section className="card stack page-gap detail-card"><SubjectHeader name={subject.name} detail={subjectExams(subject).length ? subjectExams(subject).map(exam => `${exam.title} · ${format(fromKey(exam.date), { dateStyle: 'medium' })}`).join(' · ') : 'No exam scheduled'} action={<button className="button" onClick={() => setEditor('edit')}><Pencil size={16} /> Edit</button>} />
-    {subject.mastery !== null && <Progress value={subject.mastery} label="Estimated mastery" />}
+    {subject.mastery !== null && <SubjectMasteryBar value={subject.mastery} label={`${subject.mastery}% estimated mastery · sample`} />}
     <Segmented options={subjectTabs} value={tab} onChange={setTab} label="Subject view" />
     {tab === 'Topics' && <TopicCards colour={subject.colour} empty="No topics in this demo subject yet." topics={topics.map(topic => ({ id: topic.id, title: topic.title, summary: topic.summary,
+      badge: <MasteryBadge state={topic.mastery === null ? 'Unassessed' : stateFor(topic.mastery)} mastery={topic.mastery} sample />,
       actions: learningResource(subject.id, topic.id) && <div className="row wrap">{[['notes', 'Open notes'], ['flashcards', 'Flashcards'], ['quiz', 'Quiz']].map(([activity, label]) => <Link key={activity} className="text-link" href={`/study?subject=${subject.id}&topic=${topic.id}&activity=${activity}`}>{label} <ArrowRight size={15} /></Link>)}</div> }))} />}
     {tab === 'Knowledge Map' && <KnowledgeMap key={subject.id} subject={subject} />}
     {tab === 'Materials' && <><p>Sample materials and local file selections. The demo saves only the filename and does not read or upload files.</p><ul className="list-clean files">{state.materials.filter(file => file.subject === subject.id).map(file => <li key={file.id}><FileText size={18} /><span>{file.name}</span><small>{file.sample ? 'Sample' : 'Demo selection'}</small>{file.sample && sampleText[file.id] && <button className="button" onClick={() => setSample(file)}>View sample</button>}</li>)}</ul>{!state.materials.some(file => file.subject === subject.id) && <State>No materials selected.</State>}

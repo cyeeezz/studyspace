@@ -44,3 +44,39 @@ For hosted 4B verification, `hosted_assessments_probe.sql` is run once by the ow
 For Milestone 4C, apply `supabase/migrations/20261214000100_written_marking.sql` after the assessments migration and run `supabase/tests/written_marking.sql`. It rehearses rule marking, reservation checks, rejected excessive awards, truncation, criterion totals, missing items, single use of a reservation, the per-attempt run limit, the shared allowance and two-account, owner and anonymous write denial, then rolls back.
 
 For hosted 4C verification, `hosted_marking_probe.sql` is run once by the owner in the Supabase SQL Editor after replacing its two email placeholders. It returns one table of expected and actual values and changes nothing.
+
+`supabase/tests/relationship_editing.sql` needs no new migration: it checks the knowledge-map edit rules (remove then add to reverse, a cycle inside one insert, duplicates, self-links, cross-subject and cross-account access) and rolls back.
+
+For Milestone 5A, apply `supabase/migrations/20261215000100_partial_credit.sql` and run `supabase/tests/partial_credit.sql`, which checks the partial-credit formula, rounding, invalid keys and unchanged all-or-nothing marking for older questions.
+
+## Personal-workspace browser tests on Windows
+
+These tests use a throwaway local database and REST API in Docker and a mocked sign-in. They never contact the hosted Supabase project. Six of the ten run without Docker (`$env:STUDYSPACE_MOCK_AUTH='1'; npx playwright test tests/account-mock.spec.ts`); the other four need the steps below.
+
+1. Install and start **Docker Desktop**.
+2. Use a separate clone, which has no `.env.local`, so the tests cannot reach your real project:
+   ```powershell
+   cd C:\Users\meeke
+   git clone --branch handover/milestone-3c https://github.com/cyeeezz/studyspace.git studyspace-tests
+   cd studyspace-tests
+   npm.cmd ci
+   npx playwright install chromium
+   ```
+3. Start the disposable database and REST API, and load the schema:
+   ```powershell
+   docker network create studyspace-test
+   docker run -d --name studyspace-test-pg --network studyspace-test -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine
+   docker exec studyspace-test-pg pg_isready -U postgres   # repeat until it says "accepting connections"
+   docker cp supabase studyspace-test-pg:/supabase
+   docker exec studyspace-test-pg psql -U postgres -v ON_ERROR_STOP=1 -f /supabase/tests/local_auth_fixture.sql
+   docker exec studyspace-test-pg psql -U postgres -v ON_ERROR_STOP=1 -f /supabase/tests/local_storage_fixture.sql
+   Get-ChildItem supabase\migrations\*.sql | Sort-Object Name | ForEach-Object { docker exec studyspace-test-pg psql -U postgres -v ON_ERROR_STOP=1 -f "/supabase/migrations/$($_.Name)" }
+   docker run -d --name studyspace-test-api --network studyspace-test -p 127.0.0.1:3118:3000 -e PGRST_DB_URI=postgres://authenticator@studyspace-test-pg/postgres -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET=studyspace-local-fixture-signing-key-32 postgrest/postgrest:v12.2.12
+   ```
+4. Build and run the tests (mocked inference, no credits):
+   ```powershell
+   npm.cmd run build
+   $env:STUDYSPACE_MOCK_AUTH='1'; $env:STUDYSPACE_TEST_POSTGREST='1'; $env:STUDYSPACE_TEST_ANALYSIS='1'
+   npx playwright test tests/account-mock.spec.ts
+   ```
+5. Remove everything afterwards: `docker rm -f studyspace-test-api studyspace-test-pg; docker network rm studyspace-test`. Use a fresh database (repeat step 3) for each full run.

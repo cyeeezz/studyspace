@@ -3,7 +3,8 @@ import { learningResource, taskResource } from './resources';
 import { activities, activityComplete, type Activity } from './learning';
 
 export type ActivityRange = 3 | 6 | 12;
-export type DayActivity = { total: number; sample: number; breakdown?: Partial<Record<Activity, number>>; xp?: number };
+// breakdown counts completed activities by kind; cards is the number of flashcard ratings within them (not added to total).
+export type DayActivity = { total: number; sample: number; breakdown?: Partial<Record<Activity | 'Diagnostic', number>>; cards?: number; xp?: number };
 
 export function intensity(total: number) {
   return Math.min(4, Math.max(0, total));

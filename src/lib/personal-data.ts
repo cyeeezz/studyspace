@@ -1,5 +1,6 @@
 import { cache } from 'react';
 import { requireAccount } from './account-identity';
+import { readMastery } from './mastery/server';
 import {
   defaultPreferences, defaultProfile, type Exam, type PersonalEdge, type PersonalSubject,
   type PersonalTopic, type Preferences, type Profile, type WorkspaceData,
@@ -11,6 +12,12 @@ export const readPersonalProfile = cache(async () => {
   const { client, user } = await personalIdentity();
   return client.from('profiles').select('display_name,timezone,appearance,onboarding_step')
     .eq('owner_id', user.id).maybeSingle<Profile>();
+});
+
+// Topic mastery computed from the user's own marked answers (read-only; see src/lib/mastery).
+export const readPersonalMastery = cache(async () => {
+  const { client, user } = await personalIdentity();
+  return readMastery(client, user.id);
 });
 
 export const readWorkspace = cache(async (): Promise<WorkspaceData | null> => {

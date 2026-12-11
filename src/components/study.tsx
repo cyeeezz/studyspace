@@ -6,7 +6,10 @@ import { ArrowRight, Check, Clock3 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useDemo } from './provider';
 import { Segmented, State, TaskCard } from './ui';
-import { ActivityButtons, SessionHeading, SessionOverview, StudyColumns, StudyHead, TopicSelects, studyModes } from './study-layout';
+import { ActivityButtons, SessionHeading, SessionOverview, StudyColumns, StudyHead, TopicList, studyModes } from './study-layout';
+import { SubjectTabs } from './subject-tabs';
+import { MasteryBadge } from './mastery-view';
+import { stateFor } from '@/lib/mastery/engine';
 import { type Subject, type Task } from '@/lib/demo';
 import { seedGraph } from '@/lib/graph';
 import { activities, activityComplete, activityLabels, applyProgress, assignedActivities, blankProgress, finishSession, assignedQuizPreset, type Activity, type SessionProgress } from '@/lib/learning';
@@ -38,21 +41,26 @@ function StudyView({ taskId, subjectId, topicId, initialMode, requested }: { tas
   const [subjectIdValue, setSubject] = useState(subjectId);
   const [topicValue, setTopic] = useState(topicId);
   const guided = mode === 'Guided study';
-  const task = guided ? state.tasks.find(task => task.id === activeTask) : undefined;
-  const subject = state.subjects.find(subject => subject.id === (task?.subject ?? subjectIdValue));
+  // The subject tab decides what is shown: its sessions in Guided study and its topics in Free study.
+  const subject = state.subjects.find(item => item.id === subjectIdValue) ?? state.subjects[0];
+  const sessions = state.tasks.filter(item => item.subject === subject?.id);
+  const task = guided ? sessions.find(item => item.id === activeTask) ?? sessions.find(item => !item.done) ?? sessions[0] : undefined;
   const topics = subject ? (state.graphs[subject.id] ?? seedGraph(subject)).topics : [];
-  const topic = topicValue ? topics.find(topic => topic.id === topicValue) : topics[0];
+  const topic = topicValue ? topics.find(item => item.id === topicValue) : topics[0];
   const resource = task ? taskResource(task) : subject && topic ? learningResource(subject.id, topic.id) : undefined;
   const title = guided ? task?.title : topic?.title;
   const progressKey = task?.id ?? `free:${subject?.id}:${topic?.id}`;
   return <>
-    <StudyHead switcher={<Segmented options={studyModes} value={mode} onChange={setMode} label="Study mode" />}
+    <StudyHead tabs={<SubjectTabs subjects={state.subjects} value={subject?.id ?? ''} onSelect={id => { setSubject(id); setTopic(''); }} />}
+      switcher={<Segmented options={studyModes} value={mode} onChange={setMode} label="Study mode" />}
       diagnostic={<Link className="text-link" href={`/study?diagnostic=1&subject=${subject?.id ?? ''}`}>Try a sample diagnostic</Link>} />
-    <StudyColumns main={title && subject ? <Lesson key={progressKey} progressKey={progressKey} resource={resource} title={title} subject={subject} task={task} requested={!guided ? requested : undefined} /> : <State>{subject && !guided ? 'No learning materials for this selection. Document processing and AI-generated resources are planned for a later milestone.' : 'Choose a task or topic to begin.'}</State>}
-      aside={<><h2>{guided ? 'Study sessions' : 'Choose a topic'}</h2>{guided ? state.tasks.map(item => {
-        const owner = state.subjects.find(subject => subject.id === item.subject);
-        return owner && <TaskCard key={item.id} task={item} subject={owner}><button className="button small" disabled={activeTask === item.id} onClick={() => setTask(item.id)}>{activeTask === item.id ? 'Session open' : 'Open session'}</button></TaskCard>;
-      }) : <TopicSelects subjects={state.subjects} subject={subjectIdValue} topics={topics} topic={topic?.id ?? ''} onSubject={id => { setSubject(id); setTopic(''); }} onTopic={setTopic} />}</>} />
+    <StudyColumns main={title && subject ? <Lesson key={progressKey} progressKey={progressKey} resource={resource} title={title} subject={subject} task={task} requested={!guided ? requested : undefined} />
+      : <section className="card stack"><State>{!subject ? 'Add a subject to start studying.' : guided ? 'No study sessions for this subject yet.' : 'No learning materials for this selection. Document processing and AI-generated resources are planned for a later milestone.'}</State></section>}
+      aside={<><h2>{guided ? 'Study sessions' : 'Topics'}</h2>{guided ? sessions.length ? sessions.map(item =>
+        <TaskCard key={item.id} task={item} subject={subject!}><button className="button small" disabled={task?.id === item.id} onClick={() => setTask(item.id)}>{task?.id === item.id ? 'Session open' : 'Open session'}</button></TaskCard>)
+        : <p className="quiet">No sessions planned for {subject?.name ?? 'this subject'}.</p>
+      : <TopicList empty="No topics yet." items={topics.map(item => ({ id: item.id, title: item.title, current: item.id === topic?.id, onSelect: () => setTopic(item.id),
+          badge: <MasteryBadge state={item.mastery === null ? 'Unassessed' : stateFor(item.mastery)} mastery={item.mastery} sample={item.mastery !== null} /> }))} />}</>} />
   </>;
 }
 

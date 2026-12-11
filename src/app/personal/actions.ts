@@ -4,8 +4,9 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { setupHref, setupStage } from '@/lib/study-routine';
 import { requireAccount } from '@/lib/account-identity';
+import { relationshipChangesError, type RelationshipChanges } from '@/lib/graph';
 import {
-  readRoutine, edgeInput, examInput, positionInput, profileInput, subjectInput, topicInput, uuid,
+  readRoutine, edgeInput, relationshipChangesInput, examInput, positionInput, profileInput, subjectInput, topicInput, uuid,
 } from '@/lib/personal-workspace';
 
 type Operation = 'profile' | 'routine' | 'subject' | 'archive' | 'exam' | 'remove-exam'
@@ -159,6 +160,40 @@ export async function movePersonalTopic(subject: string, id: string, position: {
   const { data, error } = await client.from('topics').update({ position_x: parsed.data.x, position_y: parsed.data.y })
     .eq('owner_id', user.id).eq('subject_id', subject).eq('id', id).select('id').maybeSingle();
   if (error || !data) return { error: 'This position could not be saved. Try moving the topic again.' };
+  revalidatePath('/account', 'layout');
+  return { saved: true };
+}
+
+// Saves one knowledge-map edit session. Ownership is enforced by RLS and the owner filters, cross-subject links by the
+// composite foreign keys, and duplicates, self-links and prerequisite cycles by the table constraints and trigger.
+// The final graph is checked here first so a valid-looking session is not half applied. Removals run before
+// additions; if the additions are refused, the removed relationships are restored. Topics are never deleted.
+export async function savePersonalRelationships(subject: string, changes: RelationshipChanges): Promise<Result> {
+  const { client, user } = await requireAccount();
+  const parsed = relationshipChangesInput.safeParse(changes);
+  if (!uuid.safeParse(subject).success || !parsed.success) return { error: 'These relationship changes could not be saved.' };
+  const [topics, edges] = await Promise.all([
+    client.from('topics').select('id').eq('owner_id', user.id).eq('subject_id', subject).returns<{ id: string }[]>(),
+    client.from('topic_edges').select('id,source_id,target_id,kind').eq('owner_id', user.id).eq('subject_id', subject)
+      .returns<{ id: string; source_id: string; target_id: string; kind: 'prerequisite' | 'related' }[]>(),
+  ]);
+  if (topics.error || edges.error) return { error: 'We couldn’t load this map. Check your connection and try again.' };
+  const current = edges.data.map(edge => ({ id: edge.id, source: edge.source_id, target: edge.target_id, kind: edge.kind }));
+  const failure = relationshipChangesError({ topics: topics.data, edges: current }, parsed.data);
+  if (failure) return { error: failure };
+  const removed = current.filter(edge => parsed.data.remove.includes(edge.id));
+  if (removed.length) {
+    const { data, error } = await client.from('topic_edges').delete().in('id', parsed.data.remove).eq('owner_id', user.id).eq('subject_id', subject).select('id');
+    if (error || data?.length !== removed.length) return { error: 'This map changed while you were editing. Refresh the page and try again.' };
+  }
+  if (parsed.data.add.length) {
+    const { error } = await client.from('topic_edges').insert(parsed.data.add.map(edge => ({ subject_id: subject, source_id: edge.source, target_id: edge.target, kind: edge.kind })));
+    if (error) {
+      if (removed.length) await client.from('topic_edges').insert(removed.map(edge => ({ subject_id: subject, source_id: edge.source, target_id: edge.target, kind: edge.kind })));
+      revalidatePath('/account', 'layout');
+      return feedback(error);
+    }
+  }
   revalidatePath('/account', 'layout');
   return { saved: true };
 }

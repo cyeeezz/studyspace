@@ -2,15 +2,16 @@ import Link from 'next/link';
 import { ArrowRight, Pencil, Plus } from 'lucide-react';
 import { KnowledgeMap } from '@/components/knowledge-map';
 import { State } from '@/components/ui';
+import { MasteryBadge, SubjectMasteryBar } from '@/components/mastery-view';
 import { SubjectCards, SubjectHeader, SubjectStudyActions, SubjectTabLinks, TopicCards, subjectTabs, tabKeys, type SubjectTab } from '@/components/subject-view';
 import { DialogButton } from '@/components/personal/dialog-button';
 import { ConfirmChange, ExamFields, SubjectFields, TopicFields } from '@/components/personal/fields';
 import { PersonalMaterials } from '@/components/personal/materials';
 import { PersonalForm } from '@/components/personal/form';
 import { examLabel, WorkspaceUnavailable } from '@/components/personal/workspace';
-import { movePersonalTopic, savePersonal } from '@/app/personal/actions';
+import { movePersonalTopic, savePersonal, savePersonalRelationships } from '@/app/personal/actions';
 import { analysisAvailability, readTopicCitations } from '@/lib/analysis/server';
-import { personalIdentity, readWorkspace } from '@/lib/personal-data';
+import { readPersonalMastery, personalIdentity, readWorkspace } from '@/lib/personal-data';
 import type { SubjectGraph } from '@/lib/graph';
 
 export default async function PersonalSubjects({ searchParams }: { searchParams: Promise<{ subject?: string; material?: string; tab?: string }> }) {
@@ -26,11 +27,14 @@ export default async function PersonalSubjects({ searchParams }: { searchParams:
   const href = (id: string, view?: string) => `/account/subjects?subject=${id}${view && view !== 'topics' ? `&tab=${view}` : ''}`;
   const identity = subject && topics.length && tab === 'Knowledge Map' ? await personalIdentity() : null;
   const citations = identity && subject ? await readTopicCitations({ client: identity.client, owner: identity.user.id, subject: subject.id }, topics.map(topic => topic.id)) : {};
+  const mastery = await readPersonalMastery();
+  const summary = subject ? mastery?.subjects[subject.id] : undefined;
   const graph: SubjectGraph = {
     topics: topics.map((topic, index) => ({
       id: topic.id, title: topic.title, summary: topic.summary || 'No summary yet.',
       subtopics: topics.filter(child => child.parent_id === topic.id).map(child => child.title),
-      mastery: null, priority: 'Unrated', minutes: null, sources: citations[topic.id],
+      mastery: mastery?.topics[topic.id]?.mastery ?? null, priority: 'Unrated', minutes: null, sources: citations[topic.id],
+      masteryView: mastery?.topics[topic.id] && { ...mastery.topics[topic.id], parentTitle: topic.parent_id ? title(topic.parent_id) ?? null : null },
       position: { x: topic.position_x ?? index % 2 * 252, y: topic.position_y ?? Math.floor(index / 2) * 117 + index % 2 * 35 },
     })),
     edges: edges.map(edge => ({ id: edge.id, source: edge.source_id, target: edge.target_id, kind: edge.kind })),
@@ -39,7 +43,7 @@ export default async function PersonalSubjects({ searchParams }: { searchParams:
   return <>
     <div className="page-head row spread"><div><h1>Subjects</h1><p>Organise your topics, materials and exams.</p></div>
       <DialogButton label="Add subject" title="Add subject" primary icon={<Plus size={18} />}><SubjectFields /></DialogButton></div>
-    {data.subjects.length ? <SubjectCards items={data.subjects.map(item => ({ ...item, mastery: null }))} selected={subject?.id} hrefFor={id => href(id)} />
+    {data.subjects.length ? <SubjectCards items={data.subjects.map(item => ({ ...item, mastery: mastery?.subjects[item.id]?.mastery ?? null, detail: mastery?.subjects[item.id]?.label }))} selected={subject?.id} hrefFor={id => href(id)} />
       : <State>No personal subjects yet. Add a subject to begin.</State>}
     {subject && <section className="card stack page-gap detail-card" key={subject.id}>
       <SubjectHeader name={subject.name} detail={exams.length ? exams.map(exam => `${exam.title} · ${examLabel(exam.exam_date)}`).join(' · ') : 'No exam scheduled'}
@@ -55,12 +59,14 @@ export default async function PersonalSubjects({ searchParams }: { searchParams:
           <details className="personal-edit"><summary>Add an exam</summary><ExamFields subject={subject.id} /></details>
           <ConfirmChange operation="archive" id={subject.id} label="Archive subject" />
         </DialogButton>} />
-      {/* Mastery is not tracked yet, so no progress bar is shown: the demo shows its bar only for assessed subjects too. */}
+      {/* As in the demo, the bar appears only once the subject has assessed topics. */}
+      {summary?.mastery != null && <SubjectMasteryBar value={summary.mastery} label={summary.label} />}
       <SubjectTabLinks value={tab} hrefFor={view => href(subject.id, view)} />
 
       {tab === 'Topics' && <>
         <TopicCards colour={subject.colour} empty="No topics yet. Analyse a document in Materials or add a topic manually." topics={topics.map(topic => ({
           id: topic.id, title: topic.title, summary: topic.summary,
+          badge: mastery?.topics[topic.id] && <MasteryBadge state={mastery.topics[topic.id].state} mastery={mastery.topics[topic.id].mastery} confidence={mastery.topics[topic.id].confidence} />,
           actions: <div className="row wrap"><Link className="text-link" href={study(topic.id, 'notes')}>Open notes <ArrowRight size={15} /></Link>
             <Link className="text-link" href={study(topic.id, 'flashcards')}>Flashcards <ArrowRight size={15} /></Link>
             <Link className="text-link" href={study(topic.id, 'quiz')}>Quiz <ArrowRight size={15} /></Link></div>,
@@ -83,7 +89,7 @@ export default async function PersonalSubjects({ searchParams }: { searchParams:
           </PersonalForm>}
         </div></details>
       </>}
-      {tab === 'Knowledge Map' && <div id="knowledge-map"><KnowledgeMap subject={{ ...subject, exam: '', mastery: null, topics: [] }} personal={{ graph, move: movePersonalTopic.bind(null, subject.id) }} /></div>}
+      {tab === 'Knowledge Map' && <div id="knowledge-map"><KnowledgeMap subject={{ ...subject, exam: '', mastery: null, topics: [] }} personal={{ graph, move: movePersonalTopic.bind(null, subject.id), saveRelationships: savePersonalRelationships.bind(null, subject.id) }} /></div>}
       {tab === 'Materials' && <PersonalMaterials embedded subject={subject.id} name={subject.name} topics={topics} initialMaterial={query.material} analysis={analysisAvailability()} />}
       {tab === 'Study' && <SubjectStudyActions studyHref={`/account/study?mode=free&subject=${subject.id}`} diagnosticLabel="Take a diagnostic"
         diagnosticHref={topics.length > 0 ? `/account/study?subject=${subject.id}&diagnostic=1` : undefined} />}

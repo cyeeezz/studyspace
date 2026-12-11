@@ -60,6 +60,16 @@ describe('assessment generation validation', () => {
     expect(drafts[7].citations).toEqual([{ ordinal: 1, chunk_id: chunks[2] }]);
   });
 
+  it('marks new multiple-select questions with the partial-credit policy and caps recall questions', () => {
+    const [select] = convert([all[1]]);
+    expect(select.content).toMatchObject({ partial: true });
+    expect(select.key).toMatchObject({ policy: 'partial-v1', options: ['a', 'b', 'c', 'd'] });
+    expect(convert([mc])[0].key).not.toHaveProperty('policy');
+    const recall = (index: number) => q({ ...mc, skill: 'recall', prompt: `Recall question ${index}?` });
+    fails([recall(1), recall(2), recall(3), recall(4), q({ ...mc, prompt: 'Concept?' }), q({ ...mc, prompt: 'Concept two?' })], 'schema', /recall/);
+    expect(convert([recall(1), recall(2), recall(3), q({ ...mc, prompt: 'Concept?' }), q({ ...mc, prompt: 'Concept two?' }), q({ ...mc, prompt: 'Concept three?' })])).toHaveLength(6);
+  });
+
   it('shuffles options deterministically so the answer is not always first', () => {
     const positions = Array.from({ length: 12 }, (_, index) => {
       const [draft] = convert([q({ prompt: `Question number ${index} about ribosomes?`, options: ['Right', 'Wrong one', 'Wrong two', 'Wrong three'], correct: [0] })]);

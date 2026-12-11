@@ -7,13 +7,13 @@ for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]]) {
     await page.goto('/');
     await expect(page.locator('.workspace')).toHaveAttribute('data-ready', 'true');
     for (const [label, heading] of [['Home', 'Good morning, Maya'], ['Study', 'Study'], ['Subjects', 'Subjects'], ['Calendar', 'Calendar'], ['Profile', 'Profile']]) {
-      const link = page.getByRole('navigation').getByRole('link', { name: label, exact: true });
+      const link = page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: label, exact: true });
       await link.click();
       await expect(link).toHaveAttribute('aria-current', 'page');
       await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
       const geometry = await page.evaluate(() => {
         const main = document.querySelector('.scroll-area')!;
-        const dock = document.querySelector('nav')!;
+        const dock = document.querySelector('nav.dock')!;
         return { overflow: document.documentElement.scrollWidth > innerWidth, footerClearance: dock.getBoundingClientRect().top - main.getBoundingClientRect().bottom, motion: getComputedStyle(dock.firstElementChild!).transitionDuration };
       });
       expect(geometry.overflow).toBe(false);

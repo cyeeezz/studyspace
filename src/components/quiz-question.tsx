@@ -7,7 +7,7 @@ function Options({ question, response, onChange }: { question: Extract<LeafQuest
   const multi = question.type === 'multiple-select';
   const selected = Array.isArray(response) ? response : [];
   return <>
-    {multi && <p className="quiet">Select all correct options. Marks require an exact match.</p>}
+    {multi && <p className="quiet">{'partial' in question && question.partial ? 'Select all correct options. Each correct choice earns credit and each incorrect choice loses some.' : 'Select all correct options. Marks require an exact match.'}</p>}
     <div className="answers">{question.options.map(option => <label key={option.id} className="answer"><input
       type={multi ? 'checkbox' : 'radio'} name={question.id}
       checked={multi ? selected.includes(option.id) : response === option.id}
@@ -117,7 +117,7 @@ export function QuestionFeedback({ question, attempt, onAssess, marks }: {
             {attempt.selfAssessment?.[part.id] && (() => { const sample = simulated(part, attempt.selfAssessment![part.id]); return <WrittenFeedback question={part} awarded={sample.awarded} criteria={sample.criteria} feedback={sample.feedback} source="simulated" />; })()}
           </fieldset> : <small>Unanswered · no self-assessment available.</small>}
         </> : <>
-          <strong>{attempted ? awarded === maxMarks(part) ? 'Correct.' : 'Incorrect.' : 'Unanswered.'} {awarded}/{maxMarks(part)} marks</strong>
+          <strong>{attempted ? awarded === maxMarks(part) ? 'Correct.' : awarded > 0 ? 'Partly correct.' : 'Incorrect.' : 'Unanswered.'} {awarded}/{maxMarks(part)} marks</strong>
           <p>Correct answer · {'correct' in part ? answerLabel(part, part.correct) : part.type === 'blank' ? part.blanks.map(blank => blank.accepted.join(' or ')).join(' · ') : part.type === 'numeric' ? `${part.value}${part.units ? ` ${part.units[0].label}` : ''}` : ''}</p>
         </>}
         <p>{part.explanation}</p>

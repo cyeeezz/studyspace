@@ -11,8 +11,10 @@ export type StudyMode = typeof studyModes[number];
 export const activityIcons = { Notes: BookOpen, Flashcards: Layers, Quiz: ListChecks } as const;
 export type StudyActivity = keyof typeof activityIcons;
 
-export function StudyHead({ switcher, diagnostic }: { switcher: ReactNode; diagnostic?: ReactNode }) {
-  return <div className="page-head row spread wrap"><div><h1>Study</h1><p>Work through a session or practise a topic independently.</p>{diagnostic}</div>{switcher}</div>;
+// Study heading, then subject tabs, then the Guided/Free switch: the same order in both modes.
+export function StudyHead({ tabs, switcher, diagnostic }: { tabs?: ReactNode; switcher: ReactNode; diagnostic?: ReactNode }) {
+  return <div className="page-head stack study-head"><div><h1>Study</h1><p>Work through a session or practise a topic independently.</p></div>
+    {tabs}<div className="row spread wrap study-mode-row">{switcher}{diagnostic}</div></div>;
 }
 
 export function StudyModeLinks({ value, hrefFor }: { value: StudyMode; hrefFor: (mode: 'guided' | 'free') => string }) {
@@ -46,14 +48,15 @@ export function ContinueButton({ to, onClick }: { to: string; onClick: () => voi
   return <button className="button primary" onClick={onClick}>{to} <ArrowRight size={17} /></button>;
 }
 
-export function TopicSelects({ subjects, subject, topics, topic, onSubject, onTopic }: {
-  subjects: { id: string; name: string }[]; subject: string; topics: { id: string; title: string }[]; topic: string;
-  onSubject: (id: string) => void; onTopic: (id: string) => void;
-}) {
-  return <div className="card stack">
-    <label>Subject<select value={subject} onChange={event => onSubject(event.target.value)}>{!subjects.length && <option value="">No subjects</option>}{subjects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-    <label>Topic<select value={topic} onChange={event => onTopic(event.target.value)}>{!topic && <option value="">{topics.length ? 'Choose a topic' : 'No topics'}</option>}{topics.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
-  </div>;
+// Free study topic list: one compact row per topic of the selected subject, with its mastery badge.
+export function TopicList({ items, empty }: { items: { id: string; title: string; current: boolean; href?: string; onSelect?: () => void; badge?: ReactNode }[]; empty: string }) {
+  if (!items.length) return <p className="quiet">{empty}</p>;
+  return <ul className="topic-list list-clean" aria-label="Topics">{items.map(item => {
+    const content = <><span>{item.title}</span>{item.badge}</>;
+    return <li key={item.id}>{item.href
+      ? <Link className="topic-row" href={item.href} aria-current={item.current ? 'true' : undefined}>{content}</Link>
+      : <button type="button" className="topic-row" aria-pressed={item.current} onClick={item.onSelect}>{content}</button>}</li>;
+  })}</ul>;
 }
 
 export function SessionCard({ colour, title, meta, detail, children }: { colour: Colour; title: string; meta: string; detail?: string; children?: ReactNode }) {

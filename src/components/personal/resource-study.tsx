@@ -10,6 +10,8 @@ import { QuizPanel } from './assessments';
 import { ActivityButtons, ContinueButton, SessionHeading, SessionOverview, type StudyActivity } from '@/components/study-layout';
 import type { Colour } from '@/lib/demo';
 import type { AssessmentList } from '@/lib/assessments/model';
+import type { Confidence, MasteryState } from '@/lib/mastery/engine';
+import { MasteryBadge } from '@/components/mastery-view';
 import { fromRecall, toRecall } from '@/lib/flashcards';
 import type { Rating } from '@/lib/learning';
 import type { DeckView, ResourceKind, TopicResources } from '@/lib/learning-resources/model';
@@ -24,8 +26,9 @@ type QuizState = { saved: number; open: boolean; done: boolean } | null;
 
 // One topic's notes, flashcards and quizzes in the shared session layout. Guided sessions add progress, a recommended
 // next activity and a summary; completion always comes from the student's saved activity, never from estimates.
-export function ResourceStudy({ subject, topic, initial, guided = false, subjectName, colour }: {
+export function ResourceStudy({ subject, topic, initial, guided = false, subjectName, colour, mastery }: {
   subject: string; topic: string; initial?: Activity; guided?: boolean; subjectName: string; colour: Colour;
+  mastery?: { state: MasteryState; mastery: number | null; confidence: Confidence | null };
 }) {
   const [data, setData] = useState<TopicResources | null>(null);
   const [quiz, setQuiz] = useState<QuizState>(null);
@@ -100,7 +103,8 @@ export function ResourceStudy({ subject, topic, initial, guided = false, subject
   </div>;
 
   return <section className="card lesson stack" aria-label={data.topic.title}>
-    <SessionHeading colour={colour} subject={subjectName} label={guided ? 'Guided session' : 'Free study'} title={data.topic.title} detail={data.topic.summary || undefined} />
+    <SessionHeading colour={colour} subject={subjectName} label={guided ? 'Guided session' : 'Free study'} title={data.topic.title} detail={data.topic.summary || undefined}
+      extra={mastery && <MasteryBadge state={mastery.state} mastery={mastery.mastery} confidence={mastery.confidence} />} />
     {guided && <SessionOverview completed={order.length - remaining.length} total={order.length} recommended={remaining[0] && `${names[remaining[0]]}`}
       resume={remaining[0] && remaining[0] !== activity && <button className="text-link" onClick={() => select(remaining[0])}>Open {names[remaining[0]].toLowerCase()} <ArrowRight size={15} /></button>} />}
     <ActivityButtons label={guided ? 'Session activities' : 'Study resources'} items={order.map(item => ({ key: names[item], status: statuses[item], pressed: !summary && activity === item, onSelect: () => select(item) }))} />

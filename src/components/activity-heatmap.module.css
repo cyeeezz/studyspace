@@ -130,3 +130,11 @@
 .breakdown { color: var(--muted); }
 .breakdown { margin-top: 4px; font-size: .79rem; }
 .breakdown strong { color: var(--ink); }
+.cell[data-outside='future'] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--heat-0);
+}
+.empty {
+  font-size: .84rem;
+  color: var(--muted);
+}

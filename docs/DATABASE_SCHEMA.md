@@ -53,3 +53,7 @@ Migration 6 implements the planned questions, keys and attempts as `assessments`
 ## Implemented in Milestone 4C
 
 Migration 7 adds `criteria`, `review_required`, `marking_run_id`, `marked_at` and `marking_failure` to `assessment_answers` (with `marked_by` now `rule` or `ai`), lets `resource_generation_runs` record `marking` runs linked to an attempt, and adds `mark_written_by_rule`, `reserve_written_marking` and `finish_written_marking`. Attempt summaries add `ai_assessed` and `review`.
+
+## Implemented in Milestone 5A
+
+Migration 8 replaces `studyspace_private.mark_part` to support the `partial-v1` multiple-select policy stored in new answer keys. Topic mastery has no table: it is computed server-side from `assessment_answers`, `assessment_attempts` and `assessment_questions` (see [mastery](MASTERY.md)), so clients cannot write it and it always reflects the stored marks.

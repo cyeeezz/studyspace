@@ -36,6 +36,10 @@ export const topicInput = z.object({
 export const edgeInput = z.object({
   source_id: uuid, target_id: uuid, kind: z.enum(['prerequisite', 'related']),
 }).refine(edge => edge.source_id !== edge.target_id);
+export const relationshipChangesInput = z.object({
+  remove: z.array(uuid).max(100),
+  add: z.array(z.object({ source: uuid, target: uuid, kind: z.enum(['prerequisite', 'related']) })).max(100),
+}).refine(changes => changes.remove.length + changes.add.length > 0);
 export const positionInput = z.object({ x: z.number().min(-100000).max(100000), y: z.number().min(-100000).max(100000) });
 
 export type Profile = { display_name: string; timezone: string; appearance: typeof appearances[number]; onboarding_step: number };

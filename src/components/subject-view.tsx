@@ -9,11 +9,11 @@ export const subjectTabs = ['Topics', 'Knowledge Map', 'Materials', 'Study'] as 
 export type SubjectTab = typeof subjectTabs[number];
 export const tabKeys: Record<SubjectTab, string> = { Topics: 'topics', 'Knowledge Map': 'map', Materials: 'materials', Study: 'study' };
 
-type SubjectItem = { id: string; name: string; colour: Colour; mastery: number | null };
+type SubjectItem = { id: string; name: string; colour: Colour; mastery: number | null; detail?: string };
 
 export function SubjectCards({ items, selected, hrefFor, onSelect }: { items: SubjectItem[]; selected?: string; hrefFor?: (id: string) => string; onSelect?: (id: string) => void }) {
   return <div className="subject-grid">{items.map(item => {
-    const body = <><SubjectIcon subject={item} /><strong>{item.name}</strong><small>{item.mastery === null ? 'Not assessed' : `${item.mastery}% estimated mastery`}</small></>;
+    const body = <><SubjectIcon subject={item} /><strong>{item.name}</strong><small>{item.detail ?? (item.mastery === null ? 'Not assessed' : `${item.mastery}% estimated mastery`)}</small></>;
     const className = `card subject-select tone-${item.colour}`;
     return hrefFor
       ? <Link key={item.id} className={className} aria-current={item.id === selected ? 'page' : undefined} href={hrefFor(item.id)}>{body}</Link>
@@ -30,10 +30,10 @@ export function SubjectTabLinks({ value, hrefFor }: { value: SubjectTab; hrefFor
     <Link key={tab} aria-current={tab === value ? 'page' : undefined} href={hrefFor(tabKeys[tab])}>{tab}</Link>)}</nav>;
 }
 
-export function TopicCards({ colour, topics, empty }: { colour: Colour; topics: { id: string; title: string; summary: string; actions?: ReactNode }[]; empty: string }) {
+export function TopicCards({ colour, topics, empty }: { colour: Colour; topics: { id: string; title: string; summary: string; badge?: ReactNode; actions?: ReactNode }[]; empty: string }) {
   if (!topics.length) return <State>{empty}</State>;
   return <div className="topic-grid">{topics.map(topic => <article className={`reading tone-${colour}`} key={topic.id}>
-    <h3>{topic.title}</h3>{topic.summary && <p>{topic.summary}</p>}{topic.actions}
+    <h3>{topic.title}</h3>{topic.badge}{topic.summary && <p>{topic.summary}</p>}{topic.actions}
   </article>)}</div>;
 }
 

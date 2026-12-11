@@ -346,3 +346,69 @@ h2 { letter-spacing: -.028em; }
 /* Written-answer marking feedback (personal AI-assisted marks and demo simulated marking). */
 .written-feedback h4 { margin: 0 0 2px; }
 .written-feedback ul { margin: 4px 0 0; padding-left: 20px; }
+
+/* Mastery states. One hue per state; tints and inks are mixed from the theme surface and ink, so the same rules
+   work in light and dark appearances. Every use also names the state in text, so colour is never the only signal. */
+.mastery-unassessed { --mastery-hue: #9aa1ad; }
+.mastery-needs-attention { --mastery-hue: #e47b67; }
+.mastery-developing { --mastery-hue: #e5a93f; }
+.mastery-progressing { --mastery-hue: #6d9fd8; }
+.mastery-strong { --mastery-hue: #6fb585; }
+.mastery-unassessed, .mastery-needs-attention, .mastery-developing, .mastery-progressing, .mastery-strong {
+  --mastery-bg: color-mix(in srgb, var(--mastery-hue) 15%, var(--surface)); --mastery-line: color-mix(in srgb, var(--mastery-hue) 55%, var(--surface));
+  --mastery-ink: color-mix(in srgb, var(--mastery-hue) 50%, var(--ink));
+}
+.mastery-unassessed { --mastery-bg: var(--surface); --mastery-ink: var(--muted); }
+.mastery-badge { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 9px; font-size: .78rem; font-weight: 600; background: var(--mastery-bg); color: var(--mastery-ink); border: 1px solid var(--mastery-line); }
+.mastery-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--mastery-hue); }
+.mastery-unassessed .mastery-dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--mastery-hue); }
+.mastery-text { display: inline-flex; align-items: center; gap: 6px; color: var(--mastery-ink); font-weight: 600; }
+.mastery-legend { display: inline-flex; flex-wrap: wrap; gap: 6px 12px; }
+.graph-legend .mastery-key { display: inline-flex; align-items: center; gap: 6px; font-size: .79rem; color: var(--muted); }
+.mastery-swatch { flex: none; width: 14px; height: 14px; border-radius: 4px; background: var(--mastery-bg); border: 1px solid var(--mastery-line); box-shadow: inset 3px 0 0 var(--mastery-hue); }
+.map .react-flow__node-topic { padding: 7px 10px 7px 9px; gap: 3px; text-align: left; background: var(--mastery-bg); border: 1px solid var(--mastery-line); border-left: 4px solid var(--mastery-hue); color: var(--ink); }
+.topic-node-title { font-weight: 600; line-height: 1.2; }
+.topic-node-meta { display: flex; align-items: center; gap: 5px; font-size: .74rem; font-weight: 600; color: var(--mastery-ink); line-height: 1.2; }
+.map .react-flow__node-topic.selected { background: var(--mastery-bg); color: var(--ink); border-color: var(--mastery-line); border-left: 4px solid var(--mastery-hue); outline: 2px solid var(--accent-ink); outline-offset: 2px; font-weight: inherit; }
+.map .react-flow__node-topic.node-connected { background: var(--mastery-bg); color: var(--ink); border-color: var(--mastery-line); outline: 1.5px dashed var(--accent-ink); outline-offset: 2px; }
+.map .react-flow__node-topic.node-dim { opacity: .5; }
+.map .react-flow__handle { width: 10px; height: 10px; background: var(--accent); border: 2px solid var(--surface); }
+.map:not(.map-editing) .react-flow__handle { opacity: 0; pointer-events: none; }
+.map-editing { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+.map-editing .react-flow__edge { cursor: pointer; }
+.relationship-editor .relation-form { padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.relation-edit { padding: 10px; border-radius: 11px; background: var(--glass-selected); }
+.relationship-editor .relation-list { display: grid; gap: 2px; border: 0; padding: 0; }
+.relationship-editor .relation-row { width: 100%; text-align: left; padding: 6px 8px; border-radius: 9px; font-size: .84rem; color: var(--ink); }
+.relationship-editor .relation-row:hover { background: var(--surface); }
+.relationship-editor .relation-row[aria-pressed="true"] { background: var(--glass-selected); color: var(--accent-ink); font-weight: 620; }
+.relation-actions { justify-content: flex-end; position: sticky; bottom: -13px; padding-block: 8px; background: var(--subtle); }
+.mastery-panel h3 { margin-bottom: 2px; }
+.mastery-panel ul { margin: 4px 0 0; padding-left: 20px; }
+/* Study: subject tabs and the Free study topic list (shared by the demo and personal workspace). */
+.study-head { gap: 14px; }
+.subject-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 6px; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.subject-tab { flex: none; scroll-snap-align: start; display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: .9rem; font-weight: 600; white-space: nowrap; text-decoration: none; transition: background 140ms ease, border-color 140ms ease, color 140ms ease; }
+.subject-tab:hover { color: var(--ink); border-color: color-mix(in srgb, var(--tone-ink) 35%, var(--border)); }
+.subject-tab[aria-current="page"], .subject-tab[aria-pressed="true"] { background: color-mix(in srgb, var(--tone) 70%, var(--surface)); border-color: color-mix(in srgb, var(--tone-ink) 55%, var(--surface)); color: var(--tone-ink); }
+.subject-tab-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--tone-ink); opacity: .75; }
+.study-mode-row { align-items: center; }
+.topic-list { display: grid; gap: 4px; }
+.topic-row { width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 10px; padding: 9px 11px; border-radius: 12px; border: 1px solid transparent; background: var(--surface); color: var(--ink); font-size: .9rem; font-weight: 600; text-align: left; text-decoration: none; }
+.topic-row:hover { border-color: var(--border); }
+.topic-row[aria-current="true"], .topic-row[aria-pressed="true"] { border-color: var(--accent); background: var(--glass-selected); color: var(--accent-ink); }
+@media (prefers-reduced-motion: reduce) { .subject-tab { transition: none; } }
+/* Progress summaries: subject rows and topics to revise. */
+.subject-mastery { display: grid; gap: 12px; }
+.subject-mastery li { display: grid; gap: 5px; }
+.subject-mastery strong { font-size: .93rem; }
+.subject-mastery .mastery-text { font-size: .82rem; }
+.mastery-progress .progress > span { background: var(--mastery-hue); }
+.revise-list { display: grid; gap: 6px; }
+.revise-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
+.compact-gap { gap: 6px; }
+.recent-activity { display: grid; gap: 6px; font-size: .86rem; }
+.recent-activity li { display: flex; justify-content: space-between; gap: 10px; }
+.metric-grid-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .metric-grid-four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.progress-details summary { cursor: pointer; font-weight: 620; font-size: .9rem; }

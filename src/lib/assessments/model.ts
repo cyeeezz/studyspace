@@ -139,9 +139,11 @@ function convertLeaf(item: LeafOutput, seed: string, allowed: Set<QuestionType>)
     if (item.type === 'multiple-select' && (options.length < 4 || correct.length < 2 || correct.length >= options.length || item.marks > 3)) reject('A multiple-select question needs at least two correct and one incorrect option.');
     const order = shuffled(options.map((label, index) => ({ label, index })), seed);
     const ids = new Map(order.map((option, position) => [option.index, optionId(position)]));
+    // Multiple select uses partial credit (policy partial-v1); the key lists the option IDs the marking formula needs.
+    const partial = item.type === 'multiple-select' ? { policy: 'partial-v1', options: order.map((_, position) => optionId(position)) } : {};
     return {
-      content: { options: order.map((option, position) => ({ id: optionId(position), label: option.label })) },
-      key: { type: item.type, marks: item.marks, correct: correct.map(index => ids.get(index)!).sort(), explanation }, marks: item.marks,
+      content: { options: order.map((option, position) => ({ id: optionId(position), label: option.label })), ...(item.type === 'multiple-select' ? { partial: true } : {}) },
+      key: { type: item.type, marks: item.marks, correct: correct.map(index => ids.get(index)!).sort(), explanation, ...partial }, marks: item.marks,
     };
   }
   if (item.type === 'blank') {
@@ -177,6 +179,8 @@ function convertLeaf(item: LeafOutput, seed: string, allowed: Set<QuestionType>)
 const writtenTypes = new Set<QuestionType>(['short', 'long']);
 // Written answers wait for later marking, so at most about a third of a batch may be written unless only written
 // formats were selected. Validation allows one more than the requested limit before rejecting.
+// Simple recall is limited to about a third of a batch (plus one before rejecting), so most questions test understanding.
+export const recallLimit = (count: number) => Math.max(1, Math.floor(count / 3));
 export function writtenLimit(count: number, allowed: QuestionType[]) {
   return allowed.some(type => !writtenTypes.has(type) && type !== 'structured') ? Math.max(1, Math.floor(count / 3)) : count;
 }
@@ -198,6 +202,7 @@ export function convertBatch(output: AssessmentOutput, plan: BatchPlan, context:
   const questions = output.questions.slice(0, plan.count);
   if (questions.length < Math.max(1, plan.count - 1)) reject('Fewer questions were generated than requested.', 'incomplete');
   if (questions.filter(isWrittenQuestion).length > writtenLimit(plan.count, context.allowed) + 1) reject('Too many written-answer questions were generated.');
+  if (questions.filter(question => question.skill === 'recall').length > recallLimit(plan.count) + 1) reject('Too many recall questions were generated.');
   const result = questions.map(question => {
     const topic = context.topics.find(item => item.label === question.topic);
     if (!topic || !planned.has(question.topic)) reject('A question was linked to a topic outside this assessment.', 'sources');
@@ -284,7 +289,7 @@ export function toQuizQuestion(row: QuestionRow, key?: Record<string, unknown>):
       const units = (part?.units as { label: string; factor: number }[] | undefined) ?? ((content.units as { label: string }[] | undefined) ?? []).map(unit => ({ label: unit.label, factor: 1 }));
       return { ...base, type, marks, value: Number(part?.value ?? 0), tolerance: Number(part?.tolerance ?? 0), units: units.length ? units : undefined };
     }
-    return { ...base, type: type as 'multiple-choice', marks, options: (content.options as { id: string; label: string }[]) ?? [], correct: (part?.correct as string[]) ?? [] };
+    return { ...base, type: type as 'multiple-choice', marks, options: (content.options as { id: string; label: string }[]) ?? [], correct: (part?.correct as string[]) ?? [], partial: content.partial === true };
   };
   const common = { subjectId: '', topicId: row.topic_id ?? '' };
   if (row.type === 'structured') {

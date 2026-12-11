@@ -83,6 +83,7 @@ describe('assessment generation with mocked inference', () => {
     expect(envelope.sources.map((source: { id: string; text: string }) => [source.id, source.text])).toEqual([['s1', 'PASSAGE-0'], ['s2', 'PASSAGE-1']]);
     expect(envelope.plan).toEqual([{ topic: 't1', questions: 4 }]);
     expect(envelope.written_limit).toBe(1);
+    expect(envelope.recall_limit).toBe(1);
     expect(body.messages[0].content).toContain('Do not attribute content to a source inside the prompt');
     expect(envelope.topics[0]).toMatchObject({ id: 't1', title: 'Cell structure', objectives: ['Describe organelles', 'Compare cell types'], passages: ['s1', 's2'] });
     const reserve = fake.calls.find(call => call.name === 'reserve_assessment_generation')!.args;

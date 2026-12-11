@@ -143,7 +143,7 @@ export function AssessmentRunner({ subject, attemptId, request, onExit, onRetake
             <Link className="text-link" href={study(topic.id, 'notes')}>{view.topics.find(item => item.id === topic.id)?.hasNotes ? 'Open notes' : 'Create notes'}</Link>
             <Link className="text-link" href={study(topic.id, 'flashcards')}>{view.topics.find(item => item.id === topic.id)?.hasCards ? 'Flashcards' : 'Create flashcards'}</Link></div>}
         </div>)}
-        {view.assessment.kind === 'diagnostic' && <p className="quiet">Topics without marked evidence are not ranked. Your mastery history and study plan are unchanged.</p>}
+        <p className="quiet">{view.assessment.kind === 'diagnostic' ? 'Topics without marked evidence are not ranked. ' : ''}Marked answers now count towards topic mastery on the Subjects page; pending and unanswered marks do not.</p>
       </section>}
       {quiz.filter(item => !incorrectOnly || incorrect(item)).map((item, position) => {
         const row = view.questions.find(entry => entry.id === item.id)!;
