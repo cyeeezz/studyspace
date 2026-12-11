@@ -23,7 +23,7 @@ test('demo topic review confirms seeded suggestions locally and keeps the intera
   await page.getByRole('button', { name: 'Materials', exact: true }).click();
   await page.getByRole('button', { name: 'Review sample topics' }).click();
   await expect(page.getByText('2 suggested topics from 1 document')).toBeVisible();
-  await page.getByRole('button', { name: 'Confirm selected topics' }).click();
+  await page.getByRole('button', { name: /^Confirm \d+ topics?$/ }).click();
   await expect(page.getByText(/Sample topics confirmed/)).toBeVisible();
   await page.getByRole('button', { name: 'Knowledge Map', exact: true }).click();
   await expect(page.getByText('Evaporation and cooling', { exact: true })).toBeVisible();

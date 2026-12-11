@@ -92,36 +92,55 @@ function useAssessments(subject: string, kind: AssessmentKind, topic?: string, o
   return { list, active, setActive, error, notice, busy, start, generate, archive, runner, load };
 }
 
-export function QuizPanel({ subject, topic, topicTitle, onChange }: { subject: string; topic: string; topicTitle: string; onChange?: () => void }) {
+// One topic's practice quizzes, or with combined, quizzes covering exactly the chosen topics (a combined Free study
+// session), each topic getting at least one question.
+export function QuizPanel({ subject, topic, topicTitle, combined, onChange }: {
+  subject: string; topic: string; topicTitle: string; combined?: { id: string; title: string }[]; onChange?: () => void;
+}) {
   const state = useAssessments(subject, 'quiz', topic, onChange);
-  const [count, setCount] = useState<number>(assessmentLimits.quiz.default);
+  const ids = combined?.map(item => item.id) ?? [topic];
+  const minimum = Math.max(assessmentLimits.quiz.min, ids.length);
+  const [count, setCount] = useState<number>(Math.max(assessmentLimits.quiz.default, ids.length));
   const [difficulty, setDifficulty] = useState<typeof difficulties[number]>('Mixed');
   const [formats, setFormats] = useState<QuestionType[]>(allTypes);
   if (state.runner) return <>{state.notice && <State kind="success">{state.notice}</State>}{state.runner}</>;
   if (!state.list) return state.error ? <State kind="error">{state.error}</State> : <State kind="loading">Loading quizzes…</State>;
-  const sources = state.list.topics.find(item => item.id === topic)?.sourceCount ?? 0;
-  const submit = (event: FormEvent) => { event.preventDefault(); void state.generate({ topics: [topic], count, difficulty, formats }, false); };
+  const missing = ids.filter(id => !(state.list!.topics.find(item => item.id === id)?.sourceCount)).map(id => combined?.find(item => item.id === id)?.title ?? topicTitle);
+  const saved = combined ? state.list.assessments.filter(item => item.topicIds.length === ids.length && ids.every(id => item.topicIds.includes(id))) : state.list.assessments;
+  const submit = (event: FormEvent) => { event.preventDefault(); void state.generate({ topics: ids, count, difficulty, formats }, false); };
   return <div className="stack">
     {state.error && <State kind="error">{state.error}</State>}
     {state.busy && <State kind="loading">{state.busy}</State>}
-    {state.list.assessments.length > 0 && <><h3>Saved quizzes</h3>
-      <SavedList items={state.list.assessments} busy={!!state.busy} onOpen={(item, attempt) => attempt ? state.setActive(attempt) : void state.start(item.id)}
+    {saved.length > 0 && <><h3>Saved quizzes</h3>
+      <SavedList items={saved} busy={!!state.busy} onOpen={(item, attempt) => attempt ? state.setActive(attempt) : void state.start(item.id)}
         onRetake={item => void state.start(item.id)} onArchive={item => void state.archive(item)} /></>}
-    {sources === 0 ? <State>This topic has no linked learning material yet. <Link className="text-link" href={`/account/subjects?subject=${subject}&tab=materials`}>Analyse a document that covers it</Link> to generate a quiz.</State>
+    {missing.length ? <State>{combined ? `${missing.join(', ')} ${missing.length === 1 ? 'has' : 'have'} no linked learning material yet.` : 'This topic has no linked learning material yet.'} <Link className="text-link" href={`/account/subjects?subject=${subject}&tab=materials`}>Analyse a document that covers {missing.length === 1 ? 'it' : 'them'}</Link>{combined ? ', or leave it out of this session,' : ''} to generate a quiz.</State>
       : <form className="stack" onSubmit={submit}>
-        <h3>{state.list.assessments.length ? 'Generate another quiz' : 'Generate a practice quiz'}</h3>
-        <p>Questions on {topicTitle} are written from this topic’s linked passages, with answers and explanations you can check as you go.</p>
+        <h3>{saved.length ? 'Generate another quiz' : combined ? 'Generate a combined quiz' : 'Generate a practice quiz'}</h3>
+        {combined ? <p>Questions cover {combined.map(item => item.title).join(', ')}, with at least one on each topic, written from each topic’s linked passages.</p>
+          : <p>Questions on {topicTitle} are written from this topic’s linked passages, with answers and explanations you can check as you go.</p>}
         <div className="quiz-config-grid">
-          <label>Questions<select value={count} onChange={event => setCount(Number(event.target.value))}>{Array.from({ length: assessmentLimits.quiz.max - assessmentLimits.quiz.min + 1 }, (_, index) => assessmentLimits.quiz.min + index).map(value => <option key={value}>{value}</option>)}</select></label>
+          <label>Questions<select value={count} onChange={event => setCount(Number(event.target.value))}>{Array.from({ length: assessmentLimits.quiz.max - minimum + 1 }, (_, index) => minimum + index).map(value => <option key={value}>{value}</option>)}</select></label>
           <label>Difficulty<select value={difficulty} onChange={event => setDifficulty(event.target.value as typeof difficulty)}>{difficulties.map(item => <option key={item}>{item}</option>)}</select></label>
         </div>
         <details className="personal-edit"><summary>More options</summary><Formats value={formats} onChange={setFormats} /></details>
         <p className="quiet">Selected source text is sent to an external AI service when you generate. Check questions against your sources.</p>
         <div className="row wrap"><button className="button primary" type="submit" disabled={!!state.busy || !formats.length}><Sparkles size={16} /> Generate quiz</button>
-          {state.notice && <button className="button" type="button" disabled={!!state.busy} onClick={() => void state.generate({ topics: [topic], count, difficulty, formats }, true)}>Generate a different quiz anyway</button>}</div>
+          {state.notice && <button className="button" type="button" disabled={!!state.busy} onClick={() => void state.generate({ topics: ids, count, difficulty, formats }, true)}>Generate a different quiz anyway</button>}</div>
         <Allowance allowance={state.list.allowance} />
       </form>}
   </div>;
+}
+
+// The diagnostic: an optional, one-off check across a subject's topics. The default includes every topic with
+// learning material (up to the limit) at a standard length; topic choice, difficulty and formats are under Customise.
+// Generation is always an explicit button; opening or resuming never generates or marks anything.
+export function diagnosticLengths(topics: number) {
+  const { min, max, perTopic } = assessmentLimits.diagnostic;
+  const short = Math.min(max, Math.max(min, topics));
+  const standard = Math.min(max, Math.max(short, topics * perTopic));
+  return [{ label: 'Short', count: short }, { label: 'Standard', count: standard }, { label: 'Longer', count: max }]
+    .filter((item, index, all) => item.count >= topics && all.findIndex(other => other.count === item.count) === index);
 }
 
 export function PersonalDiagnostic({ subject, subjectName }: { subject: string; subjectName: string }) {
@@ -132,36 +151,47 @@ export function PersonalDiagnostic({ subject, subjectName }: { subject: string; 
   const [formats, setFormats] = useState<QuestionType[]>(allTypes);
   if (state.runner) return <section className="card stack">{state.notice && <State kind="success">{state.notice}</State>}{state.runner}</section>;
   if (!state.list) return <section className="card stack">{state.error ? <State kind="error">{state.error}</State> : <State kind="loading">Loading diagnostics…</State>}</section>;
+  const limit = assessmentLimits.diagnostic.topics;
   const eligible = state.list.topics.filter(topic => topic.sourceCount > 0);
-  const selected = chosen ?? eligible.slice(0, assessmentLimits.diagnostic.topics).map(topic => topic.id);
-  const suggested = Math.min(assessmentLimits.diagnostic.max, Math.max(assessmentLimits.diagnostic.min, selected.length * assessmentLimits.diagnostic.perTopic));
-  const questions = Math.max(count ?? suggested, selected.length);
-  const options = Array.from({ length: assessmentLimits.diagnostic.max - assessmentLimits.diagnostic.min + 1 }, (_, index) => assessmentLimits.diagnostic.min + index).filter(value => value >= selected.length);
+  const selected = chosen ?? eligible.slice(0, limit).map(topic => topic.id);
+  const lengths = diagnosticLengths(selected.length);
+  const standard = lengths.find(item => item.label === 'Standard') ?? lengths[0];
+  const questions = Math.max(count && lengths.some(item => item.count === count) ? count : standard?.count ?? selected.length, selected.length);
   const body = { topics: selected, count: questions, difficulty, formats };
+  const unfinished = state.list.assessments.find(item => item.openAttempt);
+  const withoutMaterial = state.list.topics.length - eligible.length;
   return <section className="card stack">
-    <div className="stack"><h2>{subjectName} diagnostic</h2><p>Answer questions across several topics to see which ones to revise first. Answers and explanations appear after you submit.</p></div>
+    <div className="stack"><h2>{subjectName} diagnostic</h2>
+      <p>A diagnostic is a short, optional check across several topics. It shows what you already know and where to start, and your study plan uses the results. Answers and explanations appear after you submit.</p>
+      <p className="quiet">Practice quizzes are different: open a topic’s Quiz tab to practise that one topic, with feedback as you go.</p></div>
     {state.error && <State kind="error">{state.error}</State>}
     {state.busy && <State kind="loading">{state.busy}</State>}
-    {state.list.assessments.length > 0 && <><h3>Saved diagnostics</h3>
-      <SavedList items={state.list.assessments} busy={!!state.busy} onOpen={(item, attempt) => attempt ? state.setActive(attempt) : void state.start(item.id)}
-        onRetake={item => void state.start(item.id)} onArchive={item => void state.archive(item)} /></>}
-    {eligible.length === 0 ? <State>No topics in this subject have linked learning material yet. <Link className="text-link" href={`/account/subjects?subject=${subject}&tab=materials`}>Analyse a document</Link> first.</State>
+    {unfinished && <div className="reading stack"><strong>You have an unfinished diagnostic</strong><p className="quiet">{unfinished.title} · your answers so far are saved.</p>
+      <div className="row wrap"><button className="button primary" disabled={!!state.busy} onClick={() => void state.start(unfinished.id)}><Play size={15} /> Resume diagnostic</button></div></div>}
+    {eligible.length === 0 ? <State>No topics in this subject have learning material yet, so there is nothing to assess. <Link className="text-link" href={`/account/subjects?subject=${subject}&tab=materials`}>Analyse a document</Link> first.</State>
       : <form className="stack" onSubmit={event => { event.preventDefault(); void state.generate(body, false); }}>
-        <h3>{state.list.assessments.length ? 'Generate another diagnostic' : 'Generate a diagnostic'}</h3>
-        <fieldset><legend>Topics</legend><div className="quiz-checks">{state.list.topics.map(topic => <label key={topic.id}>
-          <input type="checkbox" disabled={!topic.sourceCount || (!selected.includes(topic.id) && selected.length >= assessmentLimits.diagnostic.topics)} checked={selected.includes(topic.id)}
-            onChange={event => setChosen(event.target.checked ? [...selected, topic.id] : selected.filter(id => id !== topic.id))} />{topic.title}{!topic.sourceCount && ' · no linked material'}</label>)}</div>
-          <small className="quiet">Choose up to {assessmentLimits.diagnostic.topics} topics. Each selected topic gets at least one question.</small></fieldset>
-        <div className="quiz-config-grid">
-          <label>Questions<select value={questions} onChange={event => setCount(Number(event.target.value))}>{options.map(value => <option key={value}>{value}</option>)}</select></label>
+        <h3>{state.list.assessments.length ? 'Start a new diagnostic' : 'Start a diagnostic'}</h3>
+        <p>{chosen ? `${selected.length} chosen ${selected.length === 1 ? 'topic' : 'topics'}` : `All ${selected.length} ${selected.length === 1 ? 'topic' : 'topics'} with learning material`} · each gets at least one question.
+          {!chosen && eligible.length > limit ? ` Up to ${limit} topics fit in one diagnostic, so the first ${limit} are included; choose others under Customise.` : ''}
+          {withoutMaterial ? ` ${withoutMaterial} ${withoutMaterial === 1 ? 'topic has' : 'topics have'} no material yet and can’t be assessed.` : ''}</p>
+        <fieldset><legend>Length</legend><div className="segmented glass" role="group" aria-label="Diagnostic length">{lengths.map(item =>
+          <button key={item.label} type="button" aria-pressed={item.count === questions} onClick={() => setCount(item.count)}>{item.label} · {item.count} questions</button>)}</div></fieldset>
+        <details className="personal-edit"><summary>Customise</summary><div className="stack">
+          <fieldset><legend>Topics</legend><div className="quiz-checks">{state.list.topics.map(topic => <label key={topic.id}>
+            <input type="checkbox" disabled={!topic.sourceCount || (!selected.includes(topic.id) && selected.length >= limit)} checked={selected.includes(topic.id)}
+              onChange={event => setChosen(event.target.checked ? [...selected, topic.id] : selected.filter(id => id !== topic.id))} />{topic.title}{!topic.sourceCount && ' · no linked material'}</label>)}</div>
+            <small className="quiet">Choose up to {limit} topics.</small></fieldset>
           <label>Difficulty<select value={difficulty} onChange={event => setDifficulty(event.target.value as typeof difficulty)}>{difficulties.map(item => <option key={item}>{item}</option>)}</select></label>
-        </div>
-        <details className="personal-edit"><summary>More options</summary><Formats value={formats} onChange={setFormats} /></details>
-        <p className="quiet">Selected source text is sent to an external AI service when you generate. Diagnostics up to {assessmentLimits.batchSize} questions use one request; larger ones use two.</p>
+          <Formats value={formats} onChange={setFormats} />
+        </div></details>
+        <p className="quiet">Generating sends the selected topics’ source text to an external AI service and counts towards today’s generation allowance{questions > assessmentLimits.batchSize ? ' (this length needs two requests)' : ''}. Opening or resuming a saved diagnostic does neither.</p>
         <div className="row wrap"><button className="button primary" type="submit" disabled={!!state.busy || !selected.length || !formats.length}><ListChecks size={16} /> Generate diagnostic</button>
           {state.notice && <button className="button" type="button" disabled={!!state.busy} onClick={() => void state.generate(body, true)}>Generate a different diagnostic anyway</button>}</div>
         <Allowance allowance={state.list.allowance} />
       </form>}
-    <Link className="text-link" href={`/account/study?subject=${subject}`}>Skip for now</Link>
+    {state.list.assessments.length > 0 && <details className="personal-edit" open={!unfinished && state.list.assessments.length < 3}><summary>Previous diagnostics ({state.list.assessments.length})</summary>
+      <SavedList items={state.list.assessments} busy={!!state.busy} onOpen={(item, attempt) => attempt ? state.setActive(attempt) : void state.start(item.id)}
+        onRetake={item => void state.start(item.id)} onArchive={item => void state.archive(item)} /></details>}
+    <Link className="text-link" href={`/account/study?subject=${subject}`}>Skip for now · you can take a diagnostic any time from Study</Link>
   </section>;
 }

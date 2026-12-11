@@ -41,6 +41,7 @@
 .setup-review dt { font-weight: 650; }
 .setup-review dd { margin: 5px 0 0; color: var(--muted); }
 .setup-review dd > .text-link, .setup-saved small { display: block; width: fit-content; }
+.setup-review dd > small.block { display: block; margin-top: 4px; }
 .setup-saved { padding-inline-start: 20px; margin-block: 6px; color: var(--muted); }
 .setup-colours { display: flex; flex-wrap: wrap; gap: 8px; }
 .setup-colours button { width: 39px; height: 39px; border: 1px solid var(--border); border-radius: 50%; background: var(--tone); }

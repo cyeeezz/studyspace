@@ -80,3 +80,13 @@ These tests use a throwaway local database and REST API in Docker and a mocked s
    npx playwright test tests/account-mock.spec.ts
    ```
 5. Remove everything afterwards: `docker rm -f studyspace-test-api studyspace-test-pg; docker network rm studyspace-test`. Use a fresh database (repeat step 3) for each full run.
+
+`supabase/tests/study_plan.sql` (after migration 9) checks the plan tables: no direct writes, idempotent saves, stale and shifted plans refused, completion only from recorded evidence, missed and moved sessions, skipping, and cross-account isolation. It rolls back.
+
+## Verifying the hosted project (read-only)
+
+`supabase/tests/hosted_schema_verification.sql` checks that migrations 1–9 are all present in the hosted project: tables and columns, functions and their signatures, RLS and policies, indexes, constraints and triggers, table, column and function permissions, the private `study-materials` Storage bucket, the study plan structures and partial credit. It only reads the system catalogues and `storage.buckets`, so it changes nothing. Open the Supabase SQL Editor, paste the whole file, run it once, and read the first row (the summary) followed by one row per check with expected, actual and PASS or FAIL. The expected values come from a disposable database built from the nine migration files in order; after a schema change, regenerate them the same way. Never rerun a migration because it is missing from the SQL Editor's saved queries: that list is not the migration history.
+
+`supabase/tests/hosted_plan_probe.sql` checks study plan isolation on the hosted project with ordinary permissions: after replacing the two email placeholders (A: an account with topics; B: another account), it adds one synthetic session for A, confirms A can read it but not complete it directly, B cannot read, move, skip, complete, delete or plan on A's data, and a signed-out user is denied, then rolls everything back. Every row should read PASS. It has been run locally (14 PASS), not yet on the hosted project.
+
+`supabase/corrections/revoke_anon_function_execute.sql` is a conditional correction, not a migration: apply it (with approval) only if the hosted verification reports that the anonymous role can call Studyspace functions. Every migration already revokes that permission explicitly, so it is expected to be unnecessary.

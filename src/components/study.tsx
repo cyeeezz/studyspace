@@ -20,6 +20,8 @@ import { DiagnosticPreview } from './diagnostic-preview';
 import { StudyQuiz } from './study-quiz';
 import { learningResource, taskResource, type Flashcard, type LearningResource } from '@/lib/resources';
 import { attemptQuestions, withLegacyResponses } from '@/lib/quiz-bank';
+import { CombineTopics } from './combine-topics';
+import { combineResources, combinedTopics } from '@/lib/study/combined';
 import { summariseQuiz } from '@/lib/assessment';
 
 type SaveProgress = (change: (current: SessionProgress) => SessionProgress) => void;
@@ -31,36 +33,45 @@ export function Study() {
   const wantedSubjectId = params.get('subject');
   const requested = activities.find(activity => activity.toLowerCase() === params.get('activity'));
   if (params.get('diagnostic') === '1') return <DiagnosticPreview suggestedSubject={wantedSubjectId} />;
-  return <StudyView key={params.toString()} taskId={initialTask?.id ?? ''} subjectId={wantedSubjectId ?? initialTask?.subject ?? state.subjects[0]?.id ?? ''} topicId={params.get('topic') ?? ''} requested={requested} initialMode={wantedSubjectId ? 'Free study' : 'Guided study'} />;
+  return <StudyView key={params.toString()} taskId={initialTask?.id ?? ''} subjectId={wantedSubjectId ?? 'all'} topicId={params.get('topic') ?? ''} topicIds={params.get('topics') ?? ''} requested={requested} initialMode={wantedSubjectId ? 'Free study' : 'Guided study'} />;
 }
 
-function StudyView({ taskId, subjectId, topicId, initialMode, requested }: { taskId: string; subjectId: string; topicId: string; initialMode: string; requested?: Activity }) {
+function StudyView({ taskId, subjectId, topicId, topicIds, initialMode, requested }: { taskId: string; subjectId: string; topicId: string; topicIds: string; initialMode: string; requested?: Activity }) {
   const { state } = useDemo();
   const [mode, setMode] = useState(initialMode);
   const [activeTask, setTask] = useState(taskId);
   const [subjectIdValue, setSubject] = useState(subjectId);
   const [topicValue, setTopic] = useState(topicId);
+  // Combined Free study: two or more topics of the subject studied together.
+  const [combinedValue, setCombined] = useState(topicIds);
   const guided = mode === 'Guided study';
-  // The subject tab decides what is shown: its sessions in Guided study and its topics in Free study.
-  const subject = state.subjects.find(item => item.id === subjectIdValue) ?? state.subjects[0];
-  const sessions = state.tasks.filter(item => item.subject === subject?.id);
+  // The subject tab decides what is shown: its sessions in Guided study and its topics in Free study. Guided study
+  // also has All subjects, which follows the whole sample plan.
+  const all = guided && subjectIdValue === 'all';
+  const sessions = state.tasks.filter(item => all || item.subject === subjectIdValue);
   const task = guided ? sessions.find(item => item.id === activeTask) ?? sessions.find(item => !item.done) ?? sessions[0] : undefined;
+  const subject = state.subjects.find(item => item.id === (task?.subject ?? (subjectIdValue === 'all' ? state.tasks.find(item => item.id === activeTask)?.subject : subjectIdValue))) ?? state.subjects[0];
   const topics = subject ? (state.graphs[subject.id] ?? seedGraph(subject)).topics : [];
+  const combined = !guided ? combinedTopics(combinedValue, topics) : [];
   const topic = topicValue ? topics.find(item => item.id === topicValue) : topics[0];
-  const resource = task ? taskResource(task) : subject && topic ? learningResource(subject.id, topic.id) : undefined;
-  const title = guided ? task?.title : topic?.title;
-  const progressKey = task?.id ?? `free:${subject?.id}:${topic?.id}`;
+  const resource = task ? taskResource(task) : combined.length && subject
+    ? combineResources(combined.flatMap(item => { const found = learningResource(subject.id, item.id); return found ? [{ title: item.title, resource: found }] : []; }))
+    : subject && topic ? learningResource(subject.id, topic.id) : undefined;
+  const title = guided ? task?.title : combined.length ? `${combined.length} topics combined` : topic?.title;
+  const progressKey = task?.id ?? (combined.length ? `free:${subject?.id}:${combined.map(item => item.id).join('+')}` : `free:${subject?.id}:${topic?.id}`);
   return <>
-    <StudyHead tabs={<SubjectTabs subjects={state.subjects} value={subject?.id ?? ''} onSelect={id => { setSubject(id); setTopic(''); }} />}
+    <StudyHead tabs={<SubjectTabs subjects={guided ? [{ id: 'all', name: 'All subjects', colour: 'peach' }, ...state.subjects] : state.subjects} value={all ? 'all' : subject?.id ?? ''} onSelect={id => { setSubject(id); setTopic(''); setCombined(''); }} />}
       switcher={<Segmented options={studyModes} value={mode} onChange={setMode} label="Study mode" />}
       diagnostic={<Link className="text-link" href={`/study?diagnostic=1&subject=${subject?.id ?? ''}`}>Try a sample diagnostic</Link>} />
     <StudyColumns main={title && subject ? <Lesson key={progressKey} progressKey={progressKey} resource={resource} title={title} subject={subject} task={task} requested={!guided ? requested : undefined} />
       : <section className="card stack"><State>{!subject ? 'Add a subject to start studying.' : guided ? 'No study sessions for this subject yet.' : 'No learning materials for this selection. Document processing and AI-generated resources are planned for a later milestone.'}</State></section>}
       aside={<><h2>{guided ? 'Study sessions' : 'Topics'}</h2>{guided ? sessions.length ? sessions.map(item =>
-        <TaskCard key={item.id} task={item} subject={subject!}><button className="button small" disabled={task?.id === item.id} onClick={() => setTask(item.id)}>{task?.id === item.id ? 'Session open' : 'Open session'}</button></TaskCard>)
-        : <p className="quiet">No sessions planned for {subject?.name ?? 'this subject'}.</p>
-      : <TopicList empty="No topics yet." items={topics.map(item => ({ id: item.id, title: item.title, current: item.id === topic?.id, onSelect: () => setTopic(item.id),
-          badge: <MasteryBadge state={item.mastery === null ? 'Unassessed' : stateFor(item.mastery)} mastery={item.mastery} sample={item.mastery !== null} /> }))} />}</>} />
+        <TaskCard key={item.id} task={item} subject={state.subjects.find(entry => entry.id === item.subject) ?? subject!}><button className="button small" disabled={task?.id === item.id} onClick={() => setTask(item.id)}>{task?.id === item.id ? 'Session open' : 'Open session'}</button></TaskCard>)
+        : <p className="quiet">No sessions planned for {all ? 'any subject' : subject?.name ?? 'this subject'}.</p>
+      : <><TopicList empty="No topics yet." items={topics.map(item => ({ id: item.id, title: item.title,
+          current: combined.length ? combined.some(entry => entry.id === item.id) : item.id === topic?.id, onSelect: () => { setTopic(item.id); setCombined(''); },
+          badge: <MasteryBadge state={item.mastery === null ? 'Unassessed' : stateFor(item.mastery)} mastery={item.mastery} sample={item.mastery !== null} /> }))} />
+        <CombineTopics key={`${subject?.id}-${combinedValue}`} topics={topics} selected={combined.map(item => item.id)} onStart={ids => setCombined(ids.join(','))} /></>}</>} />
   </>;
 }
 

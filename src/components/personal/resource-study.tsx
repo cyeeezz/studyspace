@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, Check, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { ArrowRight, Check, Clock3, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { State } from '@/components/ui';
 import { FlashcardReview } from '@/components/flashcard-review';
 import { NotesBody, SourceList } from '@/components/notes-view';
@@ -22,18 +22,26 @@ const dated = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 
 
 const names: Record<Activity, StudyActivity> = { notes: 'Notes', flashcards: 'Flashcards', quiz: 'Quiz' };
 const order: Activity[] = ['notes', 'flashcards', 'quiz'];
-type QuizState = { saved: number; open: boolean; done: boolean } | null;
+type QuizState = { saved: number; open: boolean; done: boolean; latest: string } | null;
+// A scheduled session from the study plan: its assigned activities and those its evidence already satisfies (from the
+// server). Without it, guided mode shows the topic's three activities with lifetime completion, as before.
+export type PlannedSessionProps = { assigned: Activity[]; done: Activity[]; minutes: number; nextHref: string; freeHref: string };
 
 // One topic's notes, flashcards and quizzes in the shared session layout. Guided sessions add progress, a recommended
 // next activity and a summary; completion always comes from the student's saved activity, never from estimates.
-export function ResourceStudy({ subject, topic, initial, guided = false, subjectName, colour, mastery }: {
+export function ResourceStudy({ subject, topic, initial, guided = false, subjectName, colour, mastery, plan, onProgress }: {
   subject: string; topic: string; initial?: Activity; guided?: boolean; subjectName: string; colour: Colour;
   mastery?: { state: MasteryState; mastery: number | null; confidence: Confidence | null };
+  plan?: PlannedSessionProps; onProgress?: () => void;
 }) {
   const [data, setData] = useState<TopicResources | null>(null);
   const [quiz, setQuiz] = useState<QuizState>(null);
   const [summary, setSummary] = useState(false);
-  const [activity, setActivity] = useState<Activity>(initial ?? 'notes');
+  const [activity, setActivity] = useState<Activity>(initial ?? plan?.assigned.find(item => !plan.done.includes(item)) ?? plan?.assigned[0] ?? 'notes');
+  // Activities completed in this view, shown at once while the server records the evidence and refreshes the plan.
+  const [justDone, setJustDone] = useState<Partial<Record<Activity, boolean>>>({});
+  const progressed = useCallback((item: Activity) => { setJustDone(previous => ({ ...previous, [item]: true })); onProgress?.(); }, [onProgress]);
+  const firstQuiz = useRef<string | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
 
@@ -59,11 +67,18 @@ export function ResourceStudy({ subject, topic, initial, guided = false, subject
       const response = await fetch(`/account/study/assessments?subject=${subject}&topic=${topic}&kind=quiz`, { cache: 'no-store' });
       if (!response.ok) { setQuiz(null); return; }
       const list = await response.json() as AssessmentList;
-      setQuiz({ saved: list.assessments.length, open: list.assessments.some(item => item.openAttempt), done: list.assessments.some(item => item.lastAttempt) });
+      const latest = list.assessments.map(item => item.lastAttempt?.submittedAt ?? '').sort().at(-1) ?? '';
+      setQuiz({ saved: list.assessments.length, open: list.assessments.some(item => item.openAttempt), done: list.assessments.some(item => item.lastAttempt), latest });
     } catch { setQuiz(null); }
   }, [subject, topic]);
   useEffect(() => { const handle = window.setTimeout(() => { void loadQuiz(); }, 0); return () => window.clearTimeout(handle); }, [loadQuiz]);
   const refreshQuiz = useCallback(() => { void loadQuiz(); }, [loadQuiz]);
+  // A newly submitted quiz attempt (not one from before this view opened) counts towards a planned session.
+  useEffect(() => {
+    if (!quiz) return;
+    if (firstQuiz.current === null) { firstQuiz.current = quiz.latest; return; }
+    if (quiz.latest && quiz.latest > firstQuiz.current) { firstQuiz.current = quiz.latest; const handle = window.setTimeout(() => progressed('quiz'), 0); return () => window.clearTimeout(handle); }
+  }, [quiz, progressed]);
 
   async function run(message: string, action: () => Promise<void>) {
     if (busy) return;
@@ -80,15 +95,19 @@ export function ResourceStudy({ subject, topic, initial, guided = false, subject
   if (!data) return error ? <State kind="error">{error}</State> : <State kind="loading">Loading learning resources…</State>;
   const { notes, deck } = data;
   const deckDone = !!deck && deck.cards.length > 0 && !!deck.session && deck.cards.every(card => deck.session!.ratings[card.id]);
-  const complete: Record<Activity, boolean> = {
+  const lifetime: Record<Activity, boolean> = {
     notes: !!notes?.sessionCompleted, flashcards: !!deck && (deck.completedSessions > 0 || deckDone), quiz: !!quiz?.done,
   };
+  const complete: Record<Activity, boolean> = plan
+    ? { notes: plan.done.includes('notes') || !!justDone.notes, flashcards: plan.done.includes('flashcards') || !!justDone.flashcards, quiz: plan.done.includes('quiz') || !!justDone.quiz }
+    : lifetime;
+  const shown = plan ? order.filter(item => plan.assigned.includes(item)) : order;
   const statuses: Record<Activity, string> = {
     notes: complete.notes ? 'Completed' : notes ? 'Ready' : 'Not generated',
     flashcards: complete.flashcards ? 'Completed' : !deck ? 'Not generated' : deck.session ? `${Object.keys(deck.session.ratings).length}/${deck.cards.length} rated` : `${deck.cards.length} cards`,
     quiz: complete.quiz ? 'Completed' : quiz?.open ? 'In progress' : quiz?.saved ? `${quiz.saved} saved` : quiz ? 'Not generated' : 'Practice questions',
   };
-  const remaining = order.filter(item => !complete[item]);
+  const remaining = shown.filter(item => !complete[item]);
   const nextUp = remaining.find(item => item !== activity);
   const select = (item: Activity) => { setSummary(false); setActivity(item); };
   const allowance = data.allowance && <p className="quiet">{data.allowance.used < data.allowance.limit
@@ -104,10 +123,10 @@ export function ResourceStudy({ subject, topic, initial, guided = false, subject
 
   return <section className="card lesson stack" aria-label={data.topic.title}>
     <SessionHeading colour={colour} subject={subjectName} label={guided ? 'Guided session' : 'Free study'} title={data.topic.title} detail={data.topic.summary || undefined}
-      extra={mastery && <MasteryBadge state={mastery.state} mastery={mastery.mastery} confidence={mastery.confidence} />} />
-    {guided && <SessionOverview completed={order.length - remaining.length} total={order.length} recommended={remaining[0] && `${names[remaining[0]]}`}
+      extra={<span className="row wrap">{plan && <span className="row quiet"><Clock3 size={15} /> {plan.minutes} min</span>}{mastery && <MasteryBadge state={mastery.state} mastery={mastery.mastery} confidence={mastery.confidence} />}</span>} />
+    {guided && <SessionOverview completed={shown.length - remaining.length} total={shown.length} recommended={remaining[0] && `${names[remaining[0]]}`}
       resume={remaining[0] && remaining[0] !== activity && <button className="text-link" onClick={() => select(remaining[0])}>Open {names[remaining[0]].toLowerCase()} <ArrowRight size={15} /></button>} />}
-    <ActivityButtons label={guided ? 'Session activities' : 'Study resources'} items={order.map(item => ({ key: names[item], status: statuses[item], pressed: !summary && activity === item, onSelect: () => select(item) }))} />
+    <ActivityButtons label={guided ? 'Session activities' : 'Study resources'} items={shown.map(item => ({ key: names[item], status: statuses[item], pressed: !summary && activity === item, onSelect: () => select(item) }))} />
     {busy && <State kind="loading">{busy}</State>}
     {error && <State kind="error">{error}</State>}
 
@@ -118,11 +137,12 @@ export function ResourceStudy({ subject, topic, initial, guided = false, subject
         const { session } = await request<{ session: string }>('&action=start', { resource: notes.resource });
         await request('&action=complete', { session });
         await load();
-      })}
+        if (plan) progressed('notes');
+      })} reviewed={complete.notes}
       next={!guided && <button className="button primary" onClick={() => select('flashcards')}>Continue to flashcards <ArrowRight size={16} /></button>} allowance={allowance} />)}
 
     {!summary && activity === 'flashcards' && (!deck ? generator('flashcards') : <DeckPanel key={`${deck.resource}-${deck.version}`} subject={subject} deck={deck} done={deckDone} busy={!!busy}
-      request={request} reload={load} setError={setError} onCompleted={() => void load()}
+      request={request} reload={load} setError={setError} onCompleted={() => { void load(); if (plan) progressed('flashcards'); }}
       onRegenerate={() => void generate('flashcards', true)} onApply={run => post('Replacing deck…', 'apply', { run })} onDiscard={run => post('Keeping current deck…', 'discard', { run })}
       onSaveCard={(card, front, back) => post('Saving card…', 'save-card', { resource: deck.resource, card, front, back })}
       onDeleteCard={card => post('Deleting card…', 'delete-card', { card })} allowance={allowance} />)}
@@ -133,15 +153,16 @@ export function ResourceStudy({ subject, topic, initial, guided = false, subject
       : <ContinueButton to="View session summary" onClick={() => setSummary(true)} />}</div>}
     {guided && !summary && !complete[activity] && <p className="quiet">Complete this activity to move on, or choose another activity above. Your progress is saved.</p>}
     {guided && summary && <div className="stack session-summary"><h3>Session summary</h3>
-      <ul className="list-clean">{order.map(item => <li key={item}>{complete[item] ? <Check size={17} /> : null} {names[item]} · {statuses[item]}</li>)}</ul>
+      <ul className="list-clean">{shown.map(item => <li key={item}>{complete[item] ? <Check size={17} /> : null} {names[item]} · {statuses[item]}</li>)}</ul>
       <State kind={remaining.length ? undefined : 'success'}>{remaining.length ? `${remaining.length} ${remaining.length === 1 ? 'activity is' : 'activities are'} still open in this session.` : 'Session complete. Your completed activities are saved to your study history.'}</State>
-      <div className="row wrap"><Link className="button primary" href={`/account/study?mode=guided&subject=${subject}`}>Choose another session <ArrowRight size={17} /></Link></div></div>}
+      <div className="row wrap"><Link className="button primary" href={plan?.nextHref ?? `/account/study?mode=guided&subject=${subject}`}>{plan ? 'Next scheduled session' : 'Choose another session'} <ArrowRight size={17} /></Link></div></div>}
+    {plan && <p className="quiet">This session covers {shown.map(item => names[item].toLowerCase()).join(' and ')}. <Link className="text-link" href={plan.freeHref}>Open all of this topic’s resources in Free study</Link>.</p>}
   </section>;
 }
 
-function NotesPanel({ data, busy, onSave, onRegenerate, onApply, onDiscard, onReviewed, next, allowance }: {
+function NotesPanel({ data, busy, onSave, onRegenerate, onApply, onDiscard, onReviewed, reviewed, next, allowance }: {
   data: TopicResources; busy: boolean; onSave: (body: string) => void; onRegenerate: () => void; onApply: (run: string) => void; onDiscard: (run: string) => void;
-  onReviewed: () => void; next: React.ReactNode; allowance: React.ReactNode;
+  onReviewed: () => void; reviewed: boolean; next: React.ReactNode; allowance: React.ReactNode;
 }) {
   const notes = data.notes!;
   const [editing, setEditing] = useState(false);
@@ -163,8 +184,8 @@ function NotesPanel({ data, busy, onSave, onRegenerate, onApply, onDiscard, onRe
       <NotesBody body={notes.body} sources={notes.sources} />
       <SourceList sources={notes.sources} />
       <div className="row wrap">
-        {notes.sessionCompleted ? <State kind="success">Notes reviewed.</State> : <button className="button primary" disabled={busy} onClick={onReviewed}><Check size={16} /> Mark as reviewed</button>}
-        {notes.sessionCompleted && next}
+        {reviewed ? <State kind="success">Notes reviewed.</State> : <button className="button primary" disabled={busy} onClick={onReviewed}><Check size={16} /> Mark as reviewed</button>}
+        {reviewed && next}
         <button className="button" disabled={busy} onClick={() => setEditing(true)}><Pencil size={16} /> Edit notes</button>
         {!notes.draft && <button className="button" disabled={busy || data.sourceCount === 0} onClick={() => { if (window.confirm('Generate a new version? Your current notes stay until you choose to replace them.')) onRegenerate(); }}><RefreshCw size={16} /> Regenerate</button>}
       </div>

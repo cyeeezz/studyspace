@@ -57,3 +57,7 @@ Migration 7 adds `criteria`, `review_required`, `marking_run_id`, `marked_at` an
 ## Implemented in Milestone 5A
 
 Migration 8 replaces `studyspace_private.mark_part` to support the `partial-v1` multiple-select policy stored in new answer keys. Topic mastery has no table: it is computed server-side from `assessment_answers`, `assessment_attempts` and `assessment_questions` (see [mastery](MASTERY.md)), so clients cannot write it and it always reflects the stored marks.
+
+## Implemented in Milestone 5B
+
+`study_plans` (one row per student: revision, inputs hash, change summary, horizon) and `planned_sessions` (subject, topic, date, estimated minutes, assigned and done activities, status planned/in_progress/completed/skipped/missed, pinned, reason, detail). Both are select-only for their owner; writes go through `sync_study_plan`, `save_study_plan`, `move_planned_session` and `skip_planned_session`, which act on `auth.uid()`, derive status from the student’s own study records, and keep one live session per topic per day. Topic deletion removes its planned sessions.

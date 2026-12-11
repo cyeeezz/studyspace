@@ -97,6 +97,6 @@ export function TopicReview({ run, draft, sources, existing, count, onConfirm, b
       </div>
     </details>
     {error && <State kind="error">{error}</State>}
-    <button className="button primary" disabled={busy || !selected.length}>{busy ? 'Saving topics…' : 'Confirm selected topics'}</button>
+    <button className="button primary" disabled={busy || !selected.length}>{busy ? 'Saving topics…' : `Confirm ${selected.length} ${selected.length === 1 ? 'topic' : 'topics'}`}</button>
   </form>;
 }

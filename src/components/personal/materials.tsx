@@ -236,7 +236,9 @@ export function PersonalMaterials({ subject, name, compact = false, embedded = f
   </div>;
 
   if (compact) return <details className="personal-edit setup-optional" onToggle={event => { if (event.currentTarget.open) setOpened(true); }}>
-    <summary>Import your notes</summary>{opened && content}
+    <summary>Import your notes</summary>{opened && <>{content}
+      {/* Setup offers the same explicit analysis step as Subjects, so confirmed topics can be studied straight away. */}
+      <TopicAnalysis setup subject={subject} documents={documents ?? []} topics={topics} availability={analysis} /></>}
   </details>;
 
   // Embedded in the subject's Materials tab, the tab provides the heading and the surrounding card.

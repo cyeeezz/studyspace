@@ -9,6 +9,13 @@ const stages = [
   { title: 'You’re ready.', name: 'You’re ready', text: 'Here’s what you’ve saved for your workspace.', Icon: Check, tone: 'mint' },
 ];
 
+// Shared final-step summary of the first week's plan (demo: sample tasks; personal: the saved plan). Minutes are
+// planning estimates. A diagnostic is optional: topics without results start with an introduction.
+export function FirstWeek({ sessions, minutes, missing, sample }: { sessions: number; minutes: number; missing?: ReactNode; sample?: boolean }) {
+  return <div><dt>Your first week</dt><dd>{sessions ? `${sessions} planned ${sessions === 1 ? 'session' : 'sessions'} · about ${minutes} minutes${sample ? ' · sample' : ''}` : 'No sessions yet'}
+    {missing && <small className="block">{missing}</small>}<small className="block">A diagnostic is optional. Topics without results start with an introduction and a short quiz.</small></dd></div>;
+}
+
 export function SetupFrame({ stage, exit, review, children }: { stage: number; exit: string; review?: boolean; children: ReactNode }) {
   const { title, text, Icon, tone } = stages[stage - 1];
   return <div className="setup-shell">

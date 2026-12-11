@@ -157,6 +157,18 @@ const provider = createServer(async (request, response) => {
   }
 });
 
+// After sign-in a new account is sent on to setup; wait until the page has settled on setup or Home.
+async function expectLanded(page: import('@playwright/test').Page) {
+  await expect(page).toHaveURL(/\/account(\/onboarding)?$/);
+  await expect(page.locator('#setup-title, .home-head').first()).toBeVisible();
+}
+
+// Account details and sign-out live on Profile (Home shows only the greeting); this confirms which account is signed in.
+async function expectSignedIn(page: import('@playwright/test').Page, email: string) {
+  await page.goto(app + '/account/profile');
+  await expect(page.locator('main').getByText(email, { exact: true })).toBeVisible();
+}
+
 test.describe('account flows with a local Auth API fixture', () => {
   test.skip(process.env.STUDYSPACE_MOCK_AUTH !== '1', 'Run the configured Auth fixture against a fresh, credential-free production build.');
   let server: ChildProcess;
@@ -191,8 +203,8 @@ test.describe('account flows with a local Auth API fixture', () => {
     await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page.getByText(/check your email for a confirmation link/)).toBeVisible();
     await page.goto(app + '/auth/confirm?token_hash=mock_confirm_token_1234567&type=email&next=https://example.invalid');
-    await expect(page).toHaveURL(app + '/account');
-    await expect(page.getByText('Signed in as first@example.test')).toBeVisible();
+    await expectLanded(page);
+    await expectSignedIn(page, 'first@example.test');
     await page.goto(app + '/forgot-password');
     await page.getByLabel('Email address').fill('first@example.test');
     await page.getByRole('button', { name: 'Send reset link' }).click();
@@ -203,7 +215,7 @@ test.describe('account flows with a local Auth API fixture', () => {
     await page.getByLabel('Password', { exact: true }).fill('updated-password-test');
     await page.getByLabel('Confirm password').fill('updated-password-test');
     await page.getByRole('button', { name: 'Save password' }).click();
-    await expect(page).toHaveURL(app + '/account');
+    await expectLanded(page);
     await page.goto(app + '/reset-password');
     await expect(page).toHaveURL(app + '/forgot-password');
   });
@@ -269,8 +281,8 @@ test.describe('account flows with a local Auth API fixture', () => {
       await other.close();
     }
     await page.goto(callback);
-    await expect(page).toHaveURL(app + '/account');
-    await expect(page.getByText('Signed in as first@example.test')).toBeVisible();
+    await expectLanded(page);
+    await expectSignedIn(page, 'first@example.test');
     const replay = await page.request.get(callback, { maxRedirects: 0 });
     expect(replay.headers().location).toBe('/login?notice=email-browser');
 
@@ -289,7 +301,7 @@ test.describe('account flows with a local Auth API fixture', () => {
     await page.getByLabel('Password', { exact: true }).fill('updated-password-test');
     await page.getByLabel('Confirm password').fill('updated-password-test');
     await page.getByRole('button', { name: 'Save password' }).click();
-    await expect(page).toHaveURL(app + '/account');
+    await expectLanded(page);
   });
 
   test('refreshes an expired session on a protected route and returns a fresh browser cookie', async ({ page }) => {
@@ -302,13 +314,13 @@ test.describe('account flows with a local Auth API fixture', () => {
     await page.context().addCookies([cookie]);
 
     await page.goto(app + '/account');
-    await expect(page.getByText('Signed in as first@example.test')).toBeVisible();
+    await expectLanded(page);
     const refreshed = (await page.context().cookies(app)).find(item => item.name === cookie.name);
     expect(Boolean(refreshed && refreshed.value !== cookie.value)).toBe(true);
     expect(refreshed?.httpOnly).toBe(true);
     expect(await page.evaluate(name => document.cookie.includes(name), cookie.name)).toBe(false);
     await page.reload();
-    await expect(page.getByText('Signed in as first@example.test')).toBeVisible();
+    await expectSignedIn(page, 'first@example.test');
   });
 
   test('protects personal pages, reports login errors and isolates sign-out and account switching', async ({ page }) => {
@@ -321,13 +333,17 @@ test.describe('account flows with a local Auth API fixture', () => {
     await expect(page.getByRole('main').getByRole('alert')).toHaveText('The email or password was incorrect.');
     await page.getByLabel('Password', { exact: true }).fill('password-test');
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page.getByText('Signed in as first@example.test')).toBeVisible();
+    // A brand-new account starts in setup; leaving setup returns to an empty Home without looping back.
+    await expect(page.getByRole('heading', { name: 'Let’s make it yours.' })).toBeVisible();
+    await page.getByRole('link', { name: 'Leave setup' }).click();
     await expect(page.getByText('Your workspace is empty')).toBeVisible();
+    // Home has no account details or sign-out control.
+    await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
+    await expect(page.getByText('first@example.test')).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toHaveCount(0);
     await page.getByRole('link', { name: 'Explore demo' }).click();
     await expect(page.getByText('Demo workspace')).toBeVisible();
-    await page.goto(app + '/account');
-    await expect(page.getByText('Signed in as first@example.test')).toBeVisible();
+    await expectSignedIn(page, 'first@example.test');
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page.getByText('You’re signed out.')).toBeVisible();
     if (process.env.STUDY_SCREENSHOTS) {
@@ -339,9 +355,9 @@ test.describe('account flows with a local Auth API fixture', () => {
     await page.getByLabel('Email address').fill('second@example.test');
     await page.getByLabel('Password', { exact: true }).fill('password-test');
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page.getByText('Signed in as second@example.test')).toBeVisible();
-    await expect(page.getByText('Signed in as first@example.test')).toHaveCount(0);
-    await expect(page.getByText('Your workspace is empty')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Let’s make it yours.' })).toBeVisible();
+    await expectSignedIn(page, 'second@example.test');
+    await expect(page.getByText('first@example.test')).toHaveCount(0);
   });
 
   test('reports unavailable personal data without substituting demo records', async ({ page }) => {
@@ -366,7 +382,7 @@ test.describe('account flows with a local Auth API fixture', () => {
       await target.getByLabel('Email address').fill(email);
       await target.getByLabel('Password', { exact: true }).fill('password-test');
       await target.getByRole('button', { name: 'Sign in' }).click();
-      await expect(target).toHaveURL(app + '/account');
+      await expectLanded(target);
     };
     await signInAs(page, accounts[0].email);
     await page.goto(app + '/account/onboarding');
@@ -646,8 +662,7 @@ test.describe('account flows with a local Auth API fixture', () => {
     await page.getByLabel('Email address').fill(accounts[1].email);
     await page.getByLabel('Password', { exact: true }).fill('password-test');
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page.getByRole('heading', { name: 'Hello, Returning learner' })).toBeVisible();
-    await page.goto(app + '/account/onboarding');
+    // Setup is unfinished and there are no subjects, so sign-in resumes setup at the saved step.
     await expect(page.getByRole('heading', { name: 'Your study routine' })).toBeVisible();
     await expect(page.getByRole('button', { name: /Tuesday availability: 30 minutes/ })).toBeVisible();
     await page.getByRole('button', { name: /Use 15 minutes on selected days/ }).click();
@@ -670,7 +685,7 @@ test.describe('account flows with a local Auth API fixture', () => {
       await target.getByLabel('Email address').fill(email);
       await target.getByLabel('Password', { exact: true }).fill('password-test');
       await target.getByRole('button', { name: 'Sign in' }).click();
-      await expect(target).toHaveURL(app + '/account');
+      await expectLanded(target);
     };
     await signIn(page, accounts[0].email);
     await page.goto(app + '/account/subjects');
@@ -780,7 +795,7 @@ test.describe('account flows with a local Auth API fixture', () => {
       await target.getByLabel('Email address').fill(email);
       await target.getByLabel('Password', { exact: true }).fill('password-test');
       await target.getByRole('button', { name: 'Sign in' }).click();
-      await expect(target).toHaveURL(app + '/account');
+      await expectLanded(target);
     }
     await signIn(page, accounts[0].email);
     await page.goto(app + '/account/subjects');
@@ -812,7 +827,7 @@ test.describe('account flows with a local Auth API fixture', () => {
     ]);
     await expect(documents.getByText('Ready for analysis')).toHaveCount(2);
     analysisHistoryError = 'PGRST205';
-    await page.getByText('Analyse materials', { exact: true }).click();
+    await page.getByRole('button', { name: 'Analyse materials' }).click();
     const analysis = page.locator('.material-analysis');
     try {
       await expect(analysis.getByRole('alert')).toContainText('topic analysis database setup is missing');
@@ -861,14 +876,14 @@ test.describe('account flows with a local Auth API fixture', () => {
     } finally { await other.close(); }
 
     await page.reload();
-    await page.getByText('Analyse materials', { exact: true }).click();
-    await analysis.getByRole('button', { name: 'Open review' }).click();
+    await page.getByRole('button', { name: 'Analyse materials' }).click();
+    await analysis.getByRole('button', { name: 'Show review' }).click();
     await analysis.getByText('Edit suggestion or merge', { exact: true }).last().click();
     await analysis.getByLabel('Edit title for Rainfall formation').fill('Rainfall and clouds');
     await analysis.getByText('Suggested relationships (1)').click();
     await expect(analysis.getByText('Both describe the water cycle.')).toBeVisible();
     if (screenshots) await analysis.getByText('Suggested relationships (1)').locator('..').screenshot({ path: screenshots + '/relationships.png', style: captureStyle });
-    await analysis.getByRole('button', { name: 'Confirm selected topics' }).click();
+    await analysis.getByRole('button', { name: /^Confirm \d+ topics?$/ }).click();
     await expect(analysis.getByText('Confirmed · 2 documents')).toBeVisible();
     await page.getByRole('link', { name: 'Knowledge Map', exact: true }).click();
     const map = page.locator('#knowledge-map');

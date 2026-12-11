@@ -5,7 +5,9 @@ import type { Activity, SessionProgress } from "./learning";
 export const colours = ['blue', 'lavender', 'mint', 'peach', 'pink', 'yellow'] as const;
 export type Colour = typeof colours[number];
 export type Subject = { id: string; name: string; colour: Colour; exam: string; extraExams?: { id: string; title: string; date: string }[]; mastery: number | null; topics: string[] };
-export type Task = { id: string; subject: string; title: string; lessonKey?: string; topicId?: string; activityPlan?: readonly Activity[]; quizPreset?: 'mixed'; type: string; minutes: number; date: string; done: boolean; reason: string };
+export type Task = { id: string; subject: string; title: string; lessonKey?: string; topicId?: string; activityPlan?: readonly Activity[]; quizPreset?: 'mixed'; type: string; minutes: number; date: string; done: boolean; reason: string;
+  // Personal plans only: supporting explanation and lifecycle status (planned, in_progress, completed, skipped, missed).
+  detail?: string; status?: string; progress?: { done: number; total: number } };
 export type Material = { id: string; subject: string; name: string; sample?: boolean };
 export type Demo = { routine?: Preferences; setup?: { stage: number; name: string; timezone: string; firstSubjectId?: string };  subjects: Subject[]; tasks: Task[]; materials: Material[]; availability: number; duration: number; dark: boolean; reviews: number; quizzes: number; progress: Record<string, SessionProgress>; graphs: Record<string, SubjectGraph> };
 

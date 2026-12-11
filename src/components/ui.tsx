@@ -24,8 +24,13 @@ export function State({ children, kind = 'empty' }: { children: ReactNode; kind?
   const Icon = { empty: CircleHelp, success: CheckCircle2, loading: LoaderCircle, error: TriangleAlert }[kind];
   return <div className={`state state-${kind}`} role={kind === 'error' ? 'alert' : 'status'}><Icon size={17} />{children}</div>;
 }
+// Planned sessions only (demo tasks have no status): a compact chip separating not started from in progress.
+export function TaskStatus({ task }: { task: Task }) {
+  const started = task.status === 'in_progress';
+  return <span className={`task-chip ${started ? 'task-chip-active' : ''}`}>{started && task.progress ? `In progress · ${task.progress.done}/${task.progress.total}` : started ? 'In progress' : 'Not started'}</span>;
+}
 export function TaskCard({ task, subject, children }: { task: Task; subject: Subject; children?: ReactNode }) {
   const plan = assignedActivities(task);
   const Icon = plan.length > 1 ? BookOpen : task.type === 'Flashcards' ? Layers : task.type === 'Practice quiz' ? ListChecks : ScanText;
-  return <details className={`task tone-${subject.colour}`}><summary><span className="task-icon"><Icon size={20} /></span><span className="task-body"><strong>{task.title}</strong><small>{subject.name} <span>·</span> {plan.length > 1 ? `${plan.length} activities` : task.type} <span>·</span> {task.minutes} min</small></span>{task.done ? <span className="done"><CheckCircle2 size={16} /> Done</span> : <span className="chevron" aria-hidden>⌄</span>}</summary><div className="task-detail"><p>{task.reason}</p>{children}</div></details>;
+  return <details className={`task tone-${subject.colour}`}><summary><span className="task-icon"><Icon size={20} /></span><span className="task-body"><strong>{task.title}</strong><small>{subject.name} <span>·</span> {plan.length > 1 ? `${plan.length} activities` : task.type} <span>·</span> {task.minutes} min</small></span>{task.done ? <span className="done"><CheckCircle2 size={16} /> Done</span> : task.status === 'skipped' || task.status === 'missed' ? <span className="quiet task-state">{task.status === 'skipped' ? 'Skipped' : 'Missed'}</span> : <>{task.status && <TaskStatus task={task} />}<span className="chevron" aria-hidden>⌄</span></>}</summary><div className="task-detail"><p>{task.reason}</p>{task.detail && <p className="quiet">{task.detail}</p>}{children}</div></details>;
 }

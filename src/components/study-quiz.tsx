@@ -146,14 +146,14 @@ export function StudyQuiz({ resource, progress, save, guidedPreset, diagnosticTo
         {readyToSubmit && <button className="button primary" onClick={() => deferred && answeredCount < questions.length ? setConfirming(true) : submit()}>{diagnostic ? 'Submit diagnostic' : 'Submit quiz'} <Check size={17} /></button>}
       </div>
     </>}
-    {configuring && <QuizConfiguration demo={state} subjectId={subjectId} topicId={topicId} onClose={() => setConfiguring(false)} onStart={newAttempt} />}
+    {configuring && <QuizConfiguration demo={state} subjectId={subjectId} topicId={topicId} topicIds={resource.topicIds} onClose={() => setConfiguring(false)} onStart={newAttempt} />}
     {confirming && <Dialog title={diagnostic ? "Submit unfinished diagnostic?" : "Submit unfinished exam?"} onClose={() => setConfirming(false)}><div className="stack page-gap"><p>{questions.length - answeredCount} unanswered {questions.length - answeredCount === 1 ? 'question remains' : 'questions remain'}. Submitting locks this attempt.</p><div className="row wrap"><button className="button" onClick={() => setConfirming(false)}>Keep working</button><button className="button primary" onClick={submit}>{diagnostic ? 'Submit diagnostic' : 'Submit exam'}</button></div></div></Dialog>}
   </div>;
 }
 
-function QuizConfiguration({ demo, subjectId, topicId, onClose, onStart }: { demo: Demo; subjectId: string; topicId: string; onClose: () => void; onStart: (ids: string[], mode: QuizMode, destination: { subjectId: string; topicId: string }) => void }) {
+function QuizConfiguration({ demo, subjectId, topicId, topicIds: initialTopicIds, onClose, onStart }: { demo: Demo; subjectId: string; topicId: string; topicIds?: string[]; onClose: () => void; onStart: (ids: string[], mode: QuizMode, destination: { subjectId: string; topicId: string }) => void }) {
   const [subject, setSubject] = useState(subjectId);
-  const [topicIds, setTopicIds] = useState([topicId]);
+  const [topicIds, setTopicIds] = useState(initialTopicIds ?? [topicId]);
   const [included, setIncluded] = useState(types);
   const [difficulty, setDifficulty] = useState<Difficulty | 'Mixed'>('Mixed');
   const [mode, setMode] = useState<QuizMode>('Practice');

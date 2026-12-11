@@ -5,13 +5,17 @@ import { redirect } from 'next/navigation';
 import { setupHref, setupStage } from '@/lib/study-routine';
 import { requireAccount } from '@/lib/account-identity';
 import { relationshipChangesError, type RelationshipChanges } from '@/lib/graph';
+import { ensurePlan } from '@/lib/planner/server';
+import { readMastery } from '@/lib/mastery/server';
+import { readWorkspace } from '@/lib/personal-data';
+import { workspaceDate } from '@/lib/personal-workspace';
 import {
   readRoutine, edgeInput, relationshipChangesInput, examInput, positionInput, profileInput, subjectInput, topicInput, uuid,
 } from '@/lib/personal-workspace';
 
 type Operation = 'profile' | 'routine' | 'subject' | 'archive' | 'exam' | 'remove-exam'
   | 'topic' | 'remove-topic' | 'relationship' | 'remove-relationship' | 'advance' | 'about' | 'first-subject';
-type Scope = { id?: string; subject?: string; step?: number; review?: boolean };
+type Scope = { id?: string; subject?: string; step?: number; review?: boolean; finish?: 'notes' | 'diagnostic' };
 type Result = { error?: string; saved?: boolean };
 type WriteError = { code: string } | null;
 
@@ -57,7 +61,10 @@ export async function savePersonal(operation: Operation, scope: Scope, _previous
       .eq('owner_id', user.id).lt('onboarding_step', next);
     if (result.error) return feedback(result.error);
     revalidatePath('/account', 'layout');
-    redirect(stage === 4 ? '/account' : setupHref(target));
+    // Finishing setup can open the first next step directly; setup is saved as complete first.
+    const finish = stage === 4 && scope.finish === 'diagnostic' && subject ? `/account/study?subject=${subject}&diagnostic=1`
+      : stage === 4 && scope.finish === 'notes' && subject && id ? `/account/study?mode=free&subject=${subject}&topic=${id}&activity=notes` : undefined;
+    redirect(stage === 4 ? finish ?? '/account' : setupHref(target));
   }
   if (subject) {
     const { data, error } = await client.from('subjects').select('id').eq('id', subject)
@@ -196,4 +203,43 @@ export async function savePersonalRelationships(subject: string, changes: Relati
   }
   revalidatePath('/account', 'layout');
   return { saved: true };
+}
+
+// Study plan controls. Moving pins a session so automatic replanning keeps it; the database checks ownership,
+// status and dates. A move that overfills the day is allowed, with a warning, and the next replan moves the
+// student's other unpinned sessions out of the way where it can.
+export async function movePlannedSession(id: string, date: string): Promise<Result & { warning?: string }> {
+  const { client, user } = await requireAccount();
+  if (!uuid.safeParse(id).success || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: 'Choose a valid date.' };
+  const [session, preferences, profile] = await Promise.all([
+    client.from('planned_sessions').select('minutes').eq('owner_id', user.id).eq('id', id).maybeSingle<{ minutes: number }>(),
+    client.from('study_preferences').select('weekday_minutes').eq('owner_id', user.id).maybeSingle<{ weekday_minutes: number[] }>(),
+    client.from('profiles').select('timezone').eq('owner_id', user.id).maybeSingle<{ timezone: string }>(),
+  ]);
+  if (!session.data) return { error: 'This session is no longer available. Refresh the page and try again.' };
+  const { error } = await client.rpc('move_planned_session', { p_id: id, p_date: date });
+  if (error) return { error: error.code === '22023' ? `Choose a date from ${workspaceDate(profile.data?.timezone ?? 'UTC')} onwards.` : error.code === '23505' ? 'This topic already has a session on that day.' : 'This session could not be moved. Refresh the page and try again.' };
+  const day = await client.from('planned_sessions').select('minutes,pinned').eq('owner_id', user.id).eq('scheduled_date', date).in('status', ['planned', 'in_progress']).returns<{ minutes: number; pinned: boolean }[]>();
+  const available = preferences.data?.weekday_minutes[(new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7] ?? 0;
+  const fixed = (day.data ?? []).filter(row => row.pinned).reduce((sum, row) => sum + row.minutes, 0);
+  revalidatePath('/account', 'layout');
+  return { saved: true, ...(fixed > available ? { warning: `This day now has ${fixed} minutes of moved sessions, more than the ${available} minutes in your routine.` } : {}) };
+}
+
+export async function skipPlannedSession(id: string): Promise<Result> {
+  const { client } = await requireAccount();
+  if (!uuid.safeParse(id).success) return { error: 'This session could not be skipped.' };
+  const { error } = await client.rpc('skip_planned_session', { p_id: id });
+  if (error) return { error: 'This session could not be skipped. Refresh the page and try again.' };
+  revalidatePath('/account', 'layout');
+  return { saved: true };
+}
+
+export async function refreshStudyPlan(): Promise<Result> {
+  const { client, user } = await requireAccount();
+  const [workspace, mastery] = await Promise.all([readWorkspace(), readMastery(client, user.id)]);
+  if (!workspace) return { error: 'Your workspace could not be loaded.' };
+  const plan = await ensurePlan(client, user.id, workspace, mastery, { force: true });
+  revalidatePath('/account', 'layout');
+  return plan.available ? { saved: true } : { error: 'Planning is not available yet.' };
 }

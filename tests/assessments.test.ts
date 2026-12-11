@@ -148,7 +148,9 @@ describe('assessment generation validation', () => {
 
   it('validates generation settings and answer payloads', () => {
     expect(generateAssessmentSchema.safeParse({ kind: 'quiz', topics: [topicA], count: 6 }).success).toBe(true);
-    expect(generateAssessmentSchema.safeParse({ kind: 'quiz', topics: [topicA, topicB], count: 6 }).success).toBe(false);
+    // A combined quiz (Free study) may cover several topics, with at least one question each.
+    expect(generateAssessmentSchema.safeParse({ kind: 'quiz', topics: [topicA, topicB], count: 6 }).success).toBe(true);
+    expect(generateAssessmentSchema.safeParse({ kind: 'quiz', topics: [topicA, topicB], count: 1 }).success).toBe(false);
     expect(generateAssessmentSchema.safeParse({ kind: 'quiz', topics: [topicA], count: 11 }).success).toBe(false);
     expect(generateAssessmentSchema.safeParse({ kind: 'diagnostic', topics: [topicA, topicB], count: 12 }).success).toBe(true);
     expect(generateAssessmentSchema.safeParse({ kind: 'diagnostic', topics: [topicA, topicA], count: 4 }).success).toBe(false);

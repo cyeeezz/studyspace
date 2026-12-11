@@ -8,7 +8,7 @@ import { ratings, type Rating } from '@/lib/learning';
 import { deckProgress, nextUnrated } from '@/lib/flashcards';
 import type { SourceView } from '@/lib/learning-resources/model';
 
-export type ReviewCard = { id: string; front: string; back: string; sources?: SourceView[] };
+export type ReviewCard = { id: string; front: string; back: string; sources?: SourceView[]; topic?: string };
 
 // One review surface for the demo and personal decks. Ratings are one per card per session.
 export function FlashcardReview({ cards, rated, onRate, onRevisit, busy, completion }: {
@@ -43,7 +43,7 @@ export function FlashcardReview({ cards, rated, onRate, onRevisit, busy, complet
       <button className="button" onClick={() => { onRevisit?.(); go(0); }}>Revisit cards</button>
     </> : <>
       <button className="flashcard" aria-pressed={revealed} aria-live="polite" onClick={() => setRevealed(!revealed)}>
-        <small>Card {index + 1} of {cards.length} · {revealed ? 'Answer' : 'Question'}</small>
+        <small>Card {index + 1} of {cards.length}{card.topic ? ` · ${card.topic}` : ''} · {revealed ? 'Answer' : 'Question'}</small>
         <strong key={`${card.id}-${revealed}`}>{revealed ? card.back : card.front}</strong>
         <span>{revealed ? 'Show question' : 'Reveal answer'}</span>
       </button>

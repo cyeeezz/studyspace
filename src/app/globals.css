@@ -412,3 +412,19 @@ h2 { letter-spacing: -.028em; }
 .metric-grid-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 900px) { .metric-grid-four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .progress-details summary { cursor: pointer; font-weight: 620; font-size: .9rem; }
+/* Planned session status chips (Home, Calendar agenda). */
+.task-chip { flex: none; align-self: center; font-size: .74rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; color: var(--muted); border: 1px solid var(--border); background: var(--surface); white-space: nowrap; }
+.task-chip-active { color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 45%, var(--surface)); background: var(--glass-selected); }
+/* Setup and analysis refinements: a real Analyse button, topic chips, and finishing actions. */
+.analysis-toggle { justify-self: start; width: fit-content; }
+.analysis-toggle .toggle-chevron { transition: transform 140ms ease; }
+.analysis-toggle[aria-expanded="true"] .toggle-chevron { transform: rotate(180deg); }
+.setup-topics .chip { display: inline-flex; padding: 3px 10px; border-radius: 999px; font-size: .82rem; background: var(--glass-selected); color: var(--accent-ink); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--surface)); }
+.setup-finish form { margin: 0; }
+.setup-finish .button { min-height: 40px; }
+@media (prefers-reduced-motion: reduce) { .analysis-toggle .toggle-chevron { transition: none; } }
+/* Combined Free study: the topic picker and one notes page per topic. */
+.combine-topics { margin-top: 12px; }
+.combine-topics summary { display: inline-flex; align-items: center; gap: 6px; }
+.combined-notes + .combined-notes { border-top: 1px solid var(--border); padding-top: 18px; }
+.combined-missing .row { gap: 10px; }

@@ -134,6 +134,9 @@ export function AssessmentRunner({ subject, attemptId, request, onExit, onRetake
       {notice && <State>{notice}</State>}
       {summary.review > 0 && <p className="quiet">{summary.review} marked {summary.review === 1 ? 'answer was' : 'answers were'} flagged for review because the marker was unsure.</p>}
       <p className="quiet">This is the result of one attempt, not your long-term mastery.</p>
+      {view.assessment.kind === 'diagnostic' && <div className="reading stack"><strong>What happens next</strong>
+        <p>{breakdown.filter(topic => topic.assessed > 0).length} of {breakdown.length} {breakdown.length === 1 ? 'topic has' : 'topics have'} marked answers{breakdown.some(topic => topic.pending > 0) ? `; ${breakdown.filter(topic => topic.pending > 0).length} still ${breakdown.filter(topic => topic.pending > 0).length === 1 ? 'has' : 'have'} written answers waiting for marking, which are not counted as wrong` : ''}. Your study plan now uses these marked results: topics to revise come up sooner, and topics you know well are checked again later.</p>
+        <div className="row wrap"><Link className="button primary" href="/account">View your study plan</Link><Link className="button" href="/account/study?mode=guided">Continue studying</Link></div></div>}
       <div className="row wrap"><button className="button" aria-pressed={incorrectOnly} onClick={() => setIncorrectOnly(!incorrectOnly)}>{incorrectOnly ? 'Show all answers' : 'Review incorrect answers'}</button>
         <button className="button" onClick={() => onRetake(view.assessment.id)}><RotateCcw size={16} /> {view.assessment.kind === 'quiz' ? 'Retake quiz' : 'Retake diagnostic'}</button></div>
       {!incorrectOnly && <section className="quiz-topic-results stack"><h4>{view.assessment.kind === 'quiz' ? 'Topic performance' : 'Revision priorities'}</h4>

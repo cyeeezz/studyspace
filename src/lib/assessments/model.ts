@@ -60,7 +60,8 @@ export const generateAssessmentSchema = z.strictObject({
   regenerate: z.boolean().default(false),
 }).superRefine((value, context) => {
   if (new Set(value.topics).size !== value.topics.length) context.addIssue({ code: 'custom', message: 'Duplicate topics.' });
-  if (value.kind === 'quiz' && (value.topics.length !== 1 || value.count > assessmentLimits.quiz.max)) context.addIssue({ code: 'custom', message: 'A practice quiz covers one topic.' });
+  // A practice quiz covers one topic, or up to 8 for a combined Free study session with at least one question each.
+  if (value.kind === 'quiz' && (value.count > assessmentLimits.quiz.max || value.count < value.topics.length)) context.addIssue({ code: 'custom', message: 'Each topic needs a question.' });
   if (value.kind === 'diagnostic' && value.count < value.topics.length) context.addIssue({ code: 'custom', message: 'Each topic needs a question.' });
 });
 export type GenerateAssessment = z.infer<typeof generateAssessmentSchema>;
@@ -263,7 +264,7 @@ export type AttemptView = {
   topics: { id: string; title: string; hasNotes: boolean; hasCards: boolean }[];
 };
 export type AssessmentListItem = {
-  id: string; kind: AssessmentKind; title: string; createdAt: string; questionCount: number; marks: number; topics: string[];
+  id: string; kind: AssessmentKind; title: string; createdAt: string; questionCount: number; marks: number; topics: string[]; topicIds: string[];
   openAttempt: string | null; lastAttempt: { id: string; submittedAt: string; summary: Summary } | null; attempts: number;
 };
 export type AssessmentList = {
