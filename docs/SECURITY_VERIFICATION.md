@@ -9,7 +9,7 @@ Milestone 2C is accepted. The project owner manually verified the hosted Supabas
 | Write protection | Hosted cross-account write protection and the positive ownership controls passed. |
 | Cleanup | The rollback and cleanup of temporary security test records succeeded. |
 
-The hosted results are the owner's report. Codex did not execute the hosted checks or capture raw SQL output.
+The hosted results are the owner's report. The AI coding assistant did not execute the hosted checks or capture raw SQL output.
 
 ## Database audit
 
@@ -76,7 +76,7 @@ The analysis migration was rehearsed with two disposable authenticated identitie
 
 ## Hosted checks on 11 December 2026
 
-Run against the hosted project from Windows localhost. "Automated" means read-only requests sent from the signed-in or cookie-less browser by Claude Code through the application routes; "Manual" means the owner's own observation.
+Run against the hosted project from Windows localhost. "Automated" means read-only requests sent from the signed-in or cookie-less browser by the AI coding assistant through the application routes; "Manual" means the owner's own observation.
 
 | Check | Method | Result |
 |---|---|---|
@@ -100,7 +100,7 @@ The remaining [hosted checklist](MATERIALS.md#remaining-hosted-security-checks) 
 | Signed-out bare Storage URLs for A's object | Manual, private browser window | Pass: public endpoint HTTP 404 `Bucket not found`; authenticated endpoint HTTP 400 missing authorisation; no bytes |
 | B's ordinary role (`authenticated` with B's JWT claims) reads A's object, document and chunks, marks the document for deletion and calls `remove_material_record` | Manual SQL run by the owner, rolled back | Pass: 0, 0, 0 rows, 0 rows updated, `false` |
 | Positive control with A's claims in the same probe | Manual SQL run by the owner, rolled back | Pass: object 1, document 1, chunks 1, update allowed, removal refused while the object exists |
-| B deletes A's file through the application, under A's subject and under B's own subject | Automated (Claude Code, signed in as B) | Pass: HTTP 404 both; A then downloaded all 226 bytes unchanged |
+| B deletes A's file through the application, under A's subject and under B's own subject | Automated (AI coding assistant, signed in as B) | Pass: HTTP 404 both; A then downloaded all 226 bytes unchanged |
 | A deletes the file through the application | Manual delete, then read-only SQL and automated download | Pass: 0 document rows, 0 chunk rows, 0 Storage objects; old download link HTTP 404 |
 
 Milestone 3 hosted security verification is complete. No security issue was found.

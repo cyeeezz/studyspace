@@ -21,7 +21,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. The demo needs no environment variables. In Codex Cloud, use the authenticated preview link for your workspace. Use `npm run build` followed by `npm start` to run the production build locally.
+Open http://localhost:3000. The demo needs no environment variables. Use `npm run build` followed by `npm start` to run the production build locally.
 
 Built with Next.js App Router, React, strict TypeScript, Tailwind CSS, Lucide, React Flow and Recharts. The package lockfile pins dependencies. The Next.js and PostCSS files contain the build configuration.
 
@@ -36,7 +36,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-In Codex Cloud, when system Chromium is available, run `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium npm run test:e2e` instead of installing a browser. Playwright uses port 3000 and can reuse a running Studyspace server.
+In a container where system Chromium is available, run `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium npm run test:e2e` instead of installing a browser. Playwright uses port 3000 and can reuse a running Studyspace server.
 
 For server inference configuration and the opt-in smoke command, see [inference runtime and smoke test](docs/INFERENCE.md). The routine checks above use no live inference.
 
@@ -50,26 +50,26 @@ Personal workspaces save profile preferences, subjects, exams, topics and knowle
 
 Open **Account** in the demo header or visit `/welcome`. The demo remains available on `/` without configuration. The accepted welcome page, sign-in, registration and recovery forms follow the device’s light or dark appearance. Signing in opens a separate personal workspace with its own session and records. New accounts start without sample data. Milestone 2B saves profile, appearance, study preferences, onboarding progress, subjects, exams and topic maps when the database migration is present.
 
-### Configure Codex Cloud
+### Configure environment variables
 
-In this chat, open **Edit Environment**. If runtime variables or environment bindings are available, add these names and apply the changes to this chat. Use **Supabase dashboard → Studyspace → Connect** to copy the project URL and its **Publishable key**.
+Copy `.env.example` to the ignored `.env.local` and set these values. Use **Supabase dashboard → Studyspace → Connect** to copy the project URL and its **Publishable key**.
 
 | Variable | Value |
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | `Your Supabase project URL from Connect` |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The project's `sb_publishable_…` value from Connect |
-| `STUDYSPACE_AUTH_ORIGIN` | Your Cloud preview origin, including `https://` and without a path |
+| `STUDYSPACE_AUTH_ORIGIN` | The app's origin without a path, for example `http://localhost:3000` |
 
-If the binding UI is unavailable, open the Cloud terminal in `/workspace`, run `cp -n .env.example .env.local`, and open the ignored file with `nano .env.local`. Fill those three lines, save with **Ctrl+O**, **Enter**, then exit with **Ctrl+X**. Restart the app after changing environment values. Ask Codex to rebuild and restart the existing Cloud preview after saving. If you started the server yourself, stop it with **Ctrl+C**, run `npm run build`, then `npm start -- --hostname 0.0.0.0 --port 3000`. For local development on your own machine, the origin defaults to `http://localhost:3000`.
+Restart the app after changing environment values. For a hosted preview, stop the server with **Ctrl+C**, run `npm run build`, then `npm start -- --hostname 0.0.0.0 --port 3000`. For local development on your own machine, the origin defaults to `http://localhost:3000`.
 
 ### Configure Supabase Auth
 
 1. In **Authentication → URL Configuration**, set **Site URL** to the origin of the app you are testing. Add that exact origin followed by `/auth/confirm` to **Redirect URLs**. If you also develop locally, add `http://localhost:3000/auth/confirm`. Use exact entries and keep existing valid entries you still need.
 2. In **Authentication → Sign In / Providers → Email**, keep email sign-in and **Confirm email** enabled. Check that new user signups are allowed.
 3. Keep the default **Confirm signup** and **Reset password** templates. New Free-tier projects created from 3 June 2026 cannot edit the template source while using Supabase’s default email provider. The default links return a PKCE authorisation code to `/auth/confirm`, where Studyspace exchanges it for a session. A successful signup confirmation opens the empty personal workspace. A successful recovery confirmation opens `/reset-password`.
-4. In a browser that can access the Cloud preview, open `/welcome` and register. Open the confirmation link in the **same browser profile and preview origin**. If your email app opens a different browser, copy the link and paste it into the browser where you registered. Sign out and verify that `/account` returns to sign-in. From sign-in, choose **Forgot your password?**, request a fresh link, open it in the same browser profile, set a new password, then sign out and sign in with it.
+4. In a browser that can access the app, open `/welcome` and register. Open the confirmation link in the **same browser profile and preview origin**. If your email app opens a different browser, copy the link and paste it into the browser where you registered. Sign out and verify that `/account` returns to sign-in. From sign-in, choose **Forgot your password?**, request a fresh link, open it in the same browser profile, set a new password, then sign out and sign in with it.
 
-Use the newest email link after another request. Supabase Auth verifies the browser’s PKCE cookie. If signup already confirmed your email but the session exchange fails, you can try signing in. For recovery, request a fresh link from the browser you intend to use. The Cloud preview requires Codex access, and the default provider can restrict recipients and send volume. If mail does not arrive, check the recipient’s spam folder and **Authentication → Logs** for delivery restrictions.
+Use the newest email link after another request. Supabase Auth verifies the browser’s PKCE cookie. If signup already confirmed your email but the session exchange fails, you can try signing in. For recovery, request a fresh link from the browser you intend to use. The default provider can restrict recipients and send volume. If mail does not arrive, check the recipient’s spam folder and **Authentication → Logs** for delivery restrictions.
 
 Custom SMTP is deferred until a later deployment needs custom templates or broader delivery. The callback still accepts supported `token_hash` links for that setup. [Free-tier template changes](https://supabase.com/changelog/46599-changes-to-email-template-customisation-on-free-tier) · [Supabase PKCE guide](https://supabase.com/docs/guides/auth/sessions/pkce-flow) · [Redirect URL guide](https://supabase.com/docs/guides/auth/redirect-urls)
 
