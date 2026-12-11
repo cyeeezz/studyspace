@@ -62,7 +62,8 @@ export default async function PersonalSubjects({ searchParams }: { searchParams:
         <TopicCards colour={subject.colour} empty="No topics yet. Analyse a document in Materials or add a topic manually." topics={topics.map(topic => ({
           id: topic.id, title: topic.title, summary: topic.summary,
           actions: <div className="row wrap"><Link className="text-link" href={study(topic.id, 'notes')}>Open notes <ArrowRight size={15} /></Link>
-            <Link className="text-link" href={study(topic.id, 'flashcards')}>Flashcards <ArrowRight size={15} /></Link></div>,
+            <Link className="text-link" href={study(topic.id, 'flashcards')}>Flashcards <ArrowRight size={15} /></Link>
+            <Link className="text-link" href={study(topic.id, 'quiz')}>Quiz <ArrowRight size={15} /></Link></div>,
         }))} />
         <details className="personal-edit"><summary>Manage topics and relationships</summary><div className="stack">
           {topics.map(topic => <div className="reading stack" key={topic.id}><strong>{topic.title}</strong>
@@ -86,7 +87,7 @@ export default async function PersonalSubjects({ searchParams }: { searchParams:
       {tab === 'Materials' && <PersonalMaterials embedded subject={subject.id} name={subject.name} topics={topics} initialMaterial={query.material} analysis={analysisAvailability()} />}
       {tab === 'Study' && <><p>Open study with this subject selected.</p>
         <Link className="button primary" href={`/account/study?subject=${subject.id}`}>Open subject study <ArrowRight size={17} /></Link>
-        <p className="quiet">A personal diagnostic becomes available once this subject has assessment resources.</p></>}
+        {topics.length > 0 && <Link className="text-link" href={`/account/study?subject=${subject.id}&diagnostic=1`}>Take a diagnostic</Link>}</>}
     </section>}
   </>;
 }

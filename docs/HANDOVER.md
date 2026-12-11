@@ -44,6 +44,7 @@ These migrations are already applied to the existing hosted development project,
 3. [20261211000200_topic_analysis.sql](../supabase/migrations/20261211000200_topic_analysis.sql) creates analysis runs, confirmed source links, reservation and confirmation functions and RLS.
 4. [20261211000300_topic_analysis_allowance.sql](../supabase/migrations/20261211000300_topic_analysis_allowance.sql) adds a per-account allowance table with no user access, precise failure codes and limit details. The owner applied it on 11 December 2026 and granted the development account 10 analyses per rolling 24 hours in the SQL editor.
 5. [20261212000100_learning_resources.sql](../supabase/migrations/20261212000100_learning_resources.sql) adds Milestone 4A notes, flashcards, versions, citations, generation runs, study sessions and card reviews. Applied to the hosted project by the owner.
+6. [20261213000100_assessments.sql](../supabase/migrations/20261213000100_assessments.sql) adds Milestone 4B quizzes, diagnostics, protected answer keys, attempts and answers. Applied to the hosted project by the owner.
 
 Enforce owner and subject scope throughout Storage, ordinary-role queries and RPCs. Never add a service-role credential to the application. Signed-out and cross-user access must be denied. Keep the bucket private and use generated registered paths with no upsert. Validate file bytes, lengths and hashes, preserve provenance and purge dependent chunk links when a source is deleted. Document deletion removes the object before purging metadata. See [Materials](MATERIALS.md) and [security verification](SECURITY_VERIFICATION.md).
 
@@ -80,15 +81,17 @@ Keep the literal `localhost` host consistent. In Supabase **Authentication → U
 
 The owner applied migration 5 and manually accepted **Milestone 4A** on 11 December 2026 after generating and reviewing live notes and flashcards for the Biology topics. Hosted learning-resource security checks passed. Existing notes, decks and a pending Cell Structure notes draft were kept. See [learning resources](LEARNING_RESOURCES.md).
 
+The owner manually accepted **Milestone 4B** on 11 December 2026 after a live Biology practice quiz and a three-topic diagnostic, and the hosted assessment security probe passed. Existing notes, flashcards, the pending Cell Structure draft and both saved assessments were kept.
+
 ## Tests and remaining roadmap
 
 Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. For browser tests use `npx playwright install chromium` then `npm run test:e2e`. For full authenticated fixtures use the isolated [database and browser instructions](../supabase/tests/README.md), with synthetic credentials, mocked Auth, Storage and inference, and disposable PostgreSQL/PostgREST. Do not use hosted credentials for that suite. The explicit `npm run ai:smoke` can spend credits and requires separate approval.
 
-**Next task for Claude Code.** Milestone 4A is complete. Do not start Milestone 4B (assessments) until the owner approves it. Generation spends inference credits, so do not trigger it without approval; tests use mocked inference.
+**Next task for Claude Code.** Milestone 4B is complete; see [assessments](ASSESSMENTS.md). Do not start Milestone 4C (AI-assisted written-answer marking) until the owner approves it. Generation spends inference credits, so do not trigger it without approval; tests use mocked inference.
 
 | Stage | Remaining roadmap |
 | --- | --- |
 | 3 · Complete | Materials, source-grounded topic analysis, academic organisation and hosted security checks accepted on 11 December 2026 |
-| 4 · Study and learning evidence | 4A notes and flashcards complete. Remaining: versioned assessments, server-held answer keys, optional personal diagnostic, persisted attempts, mastery and XP evidence |
+| 4 · Study and learning evidence | 4A notes and flashcards and 4B quizzes and diagnostics complete. Remaining: written-answer marking (4C), server-held answer keys, optional personal diagnostic, persisted attempts, mastery and XP evidence |
 | 5 · Adaptive calendar and Home | Deterministic plan preview/apply, daily and weekly limits, multiple deadlines, guided tasks, manual locks, adaptive replanning and explainable priorities |
 | 6 · Profile and release hardening | Persisted personal progress and heatmaps, streaks, mastery trends, accessibility, resilience and release verification |

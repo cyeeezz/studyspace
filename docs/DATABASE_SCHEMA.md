@@ -45,3 +45,7 @@ Milestone 3C adds owner-scoped `topic_analysis_runs` and `topic_material_sources
 ## Implemented in Milestone 4A
 
 [`20261212000100_learning_resources.sql`](../supabase/migrations/20261212000100_learning_resources.sql) implements per-topic `resources` with immutable `resource_versions`, `flashcards` on a version, `resource_citations` with title/page snapshots that become "removed" when a chunk is deleted, `resource_generation_runs`, `resource_sessions` for completed notes and deck sessions, and append-only `card_reviews` for self-reported recall. Clients read their own rows; writes go through owner-checking functions. Quizzes, answer keys, card scheduling state, mastery and activity/XP tables remain future work. See [learning resources](LEARNING_RESOURCES.md).
+
+## Implemented in Milestone 4B
+
+Migration 6 implements the planned questions, keys and attempts as `assessments`, `assessment_versions`, `assessment_topics`, `assessment_questions`, `assessment_answer_keys` (no client access), `assessment_citations`, `assessment_attempts`, `assessment_answers` (one row per leaf part) and `assessment_events`, and extends `resource_generation_runs` for quiz and diagnostic runs. Clients select their own rows; all writes and marking go through owner-checking functions. Mastery tables are not created yet. See [assessments](ASSESSMENTS.md#data-model).

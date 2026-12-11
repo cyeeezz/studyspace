@@ -546,7 +546,9 @@ test.describe('account flows with a local Auth API fixture', () => {
     await expect(page.getByText('This topic has no linked learning material yet.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Generate notes' })).toHaveCount(0);
     await page.getByRole('button', { name: /Quiz/ }).click();
-    await expect(page.getByText('Quizzes for your own topics are coming soon.', { exact: false })).toBeVisible();
+    // Quizzes use the same linked-material rule: nothing is generated for a topic without sources.
+    await expect(page.getByText('to generate a quiz.', { exact: false })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Generate quiz' })).toHaveCount(0);
     if (screenshots) await page.screenshot({ path: screenshots + '/personal-study.png' });
     await page.getByRole('navigation', { name: 'Personal navigation' }).getByText('Calendar').click();
     await expect(page.getByLabel('Subject')).toContainText(second);

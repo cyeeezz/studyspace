@@ -183,7 +183,7 @@ export function TopicAnalysis({ subject, documents, topics, availability }: {
           {item.status === 'review' && <button className="button small" disabled={!!busy} onClick={() => void run('Opening review…', async () => {
             setReview(await request<Review>(`&run=${item.id}`));
           })}>Open review</button>}
-          {item.status === 'confirmed' && <a className="text-link" href={`/account/subjects?subject=${subject}&tab=map`}>View knowledge map</a>}
+          {item.status === 'confirmed' && <><a className="text-link" href={`/account/subjects?subject=${subject}&tab=map`}>View knowledge map</a> <a className="text-link" href={`/account/study?subject=${subject}&diagnostic=1`}>Take an optional diagnostic</a></>}
         </div>)}
       </div>}
       {review?.run.status === 'failed' && <State kind="error">{failures[review.run.failure ?? ''] ?? 'Analysis did not finish. Check the history before requesting a new run.'}</State>}

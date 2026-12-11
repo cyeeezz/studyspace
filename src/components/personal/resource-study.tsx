@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { State } from '@/components/ui';
 import { FlashcardReview } from '@/components/flashcard-review';
 import { NotesBody, SourceList } from '@/components/notes-view';
+import { QuizPanel } from './assessments';
 import { fromRecall, toRecall } from '@/lib/flashcards';
 import type { Rating } from '@/lib/learning';
 import type { DeckView, ResourceKind, TopicResources } from '@/lib/learning-resources/model';
@@ -56,7 +57,7 @@ export function ResourceStudy({ subject, topic, initial }: { subject: string; to
   const statuses: Record<Activity, string> = {
     notes: !notes ? 'Not generated' : notes.sessionCompleted ? 'Reviewed' : 'Ready',
     flashcards: !deck ? 'Not generated' : deck.session ? `${Object.keys(deck.session.ratings).length}/${deck.cards.length} rated` : deck.completedSessions ? 'Reviewed' : `${deck.cards.length} cards`,
-    quiz: 'Coming soon',
+    quiz: 'Practice questions',
   };
   const icons = { notes: BookOpen, flashcards: Layers, quiz: ListChecks };
   const allowance = data.allowance && <p className="quiet">{data.allowance.used < data.allowance.limit
@@ -96,7 +97,7 @@ export function ResourceStudy({ subject, topic, initial }: { subject: string; to
       onSaveCard={(card, front, back) => post('Saving card…', 'save-card', { resource: deck.resource, card, front, back })}
       onDeleteCard={card => post('Deleting card…', 'delete-card', { card })} allowance={allowance} />)}
 
-    {activity === 'quiz' && <State>Quizzes for your own topics are coming soon. Use notes and flashcards to revise for now.</State>}
+    {activity === 'quiz' && <QuizPanel subject={subject} topic={topic} topicTitle={data.topic.title} />}
   </section>;
 }
 

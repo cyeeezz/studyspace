@@ -36,3 +36,7 @@ For the analysis allowance, apply `supabase/migrations/20261211000300_topic_anal
 For Milestone 4A, apply `supabase/migrations/20261212000100_learning_resources.sql` after the allowance migration and run `supabase/tests/learning_resources.sql`. It rehearses generation, review-before-replace regeneration, versioned edits, card editing, sessions with one rating per card, removed sources, generation limits and two-account and anonymous denial, then rolls back. Browser fixtures need this migration applied for the personal Study resource panel.
 
 For hosted 4A verification, `hosted_learning_resources_probe.sql` is run once by the owner in the Supabase SQL Editor after replacing its two email placeholders. It lists RLS, policies and grants, then checks Account B against Account A's resources inside a rolled-back block and returns one table of expected and actual values.
+
+For Milestone 4B, apply `supabase/migrations/20261213000100_assessments.sql` after the learning resources migration and run `supabase/tests/assessments.sql`. It rehearses reservation, coverage and citation rejection, protected answer keys, duplicate reuse, the shared allowance, diagnostic and practice attempts, deterministic marking, retakes, archiving, removed sources and topics, and two-account and anonymous denial, then rolls back.
+
+For hosted 4B verification, `hosted_assessments_probe.sql` is run once by the owner in the Supabase SQL Editor after replacing its two email placeholders. It returns one table of expected and actual values and changes nothing.

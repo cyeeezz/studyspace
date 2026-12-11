@@ -50,21 +50,28 @@ export function QuestionFields({ question, attempt, disabled, onChange }: { ques
   </div>;
 }
 
-export function QuestionFeedback({ question, attempt, onAssess }: { question: QuizQuestion; attempt: AssessmentFields; onAssess: (id: string, points: string[]) => void }) {
+// marks: server-recorded results by part ID (personal assessments). Without onAssess, written answers are shown as
+// awaiting marking with read-only guidance instead of self-assessment.
+export function QuestionFeedback({ question, attempt, onAssess, marks }: {
+  question: QuizQuestion; attempt: AssessmentFields; onAssess?: (id: string, points: string[]) => void; marks?: Record<string, { status: string; marks: number | null }>;
+}) {
   return <div className="stack">
     {parts(question).map((part, index) => {
       const response = attempt.responses?.[part.id];
       const attempted = hasAnswer(response);
+      const awarded = marks?.[part.id] ? marks[part.id].marks ?? 0 : objectiveMarks(part, response);
       return <div key={part.id} className="reading quiz-feedback stack">
         {question.type === 'structured' && <h4>({String.fromCharCode(97 + index)}) {part.prompt}</h4>}
         <p className="quiz-response">Your answer · {answerLabel(part, response)}</p>
         {isWritten(part) ? <>
           <div><h4>Model answer</h4><p>{part.model}</p></div>
-          {attempted ? <fieldset className="stack"><legend>Self-assessment · {attempt.selfAssessment?.[part.id] ? 'Mark recorded' : 'Pending assessment'}</legend>
+          {!onAssess ? <div className="stack"><strong>{attempted ? `Awaiting marking · ${maxMarks(part)} ${maxMarks(part) === 1 ? 'mark' : 'marks'} not yet counted` : 'Unanswered.'}</strong>
+            <div><h4>Marking guidance</h4><ul>{part.rubric.map(point => <li key={point.id}>{point.label} · {point.marks} {point.marks === 1 ? 'mark' : 'marks'}</li>)}</ul></div></div>
+          : attempted ? <fieldset className="stack"><legend>Self-assessment · {attempt.selfAssessment?.[part.id] ? 'Mark recorded' : 'Pending assessment'}</legend>
             <Rubric key={part.id} question={part} saved={attempt.selfAssessment?.[part.id]} onAssess={points => onAssess(part.id, points)} />
           </fieldset> : <small>Unanswered · no self-assessment available.</small>}
         </> : <>
-          <strong>{attempted ? objectiveMarks(part, response) === maxMarks(part) ? 'Correct.' : 'Incorrect.' : 'Unanswered.'} {objectiveMarks(part, response)}/{maxMarks(part)} marks</strong>
+          <strong>{attempted ? awarded === maxMarks(part) ? 'Correct.' : 'Incorrect.' : 'Unanswered.'} {awarded}/{maxMarks(part)} marks</strong>
           <p>Correct answer · {'correct' in part ? answerLabel(part, part.correct) : part.type === 'blank' ? part.blanks.map(blank => blank.accepted.join(' or ')).join(' · ') : part.type === 'numeric' ? `${part.value}${part.units ? ` ${part.units[0].label}` : ''}` : ''}</p>
         </>}
         <p>{part.explanation}</p>

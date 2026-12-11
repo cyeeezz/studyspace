@@ -120,3 +120,17 @@ Run on 11 December 2026 against the hosted project from Windows localhost, after
 | Saved notes, deck and pending draft persist across reloads | Automated, signed in | Pass |
 
 The probe was rehearsed on disposable PostgreSQL, including injected leaks that it reported, and leaves every row unchanged. Project and account identifiers are omitted. No security issue was found.
+
+## Milestone 4B · Assessments
+
+Run on 11 December 2026 against the hosted project after the owner applied migration 6. No AI request was made and no assessment was created, changed or regenerated.
+
+| Check | Method | Result |
+|---|---|---|
+| RLS and no write grants on the nine assessment tables; no anonymous execution of the assessment functions | Owner-run [probe](../supabase/tests/hosted_assessments_probe.sql) | Pass |
+| Answer keys have no client grant or policy and are not readable directly, even by their owner; generation runs store no keys | Owner-run probe | Pass |
+| Account B reads, inserts or edits marks, and calls start, save, check, submit, review, archive and reserve against Account A's assessments | Owner-run probe, rolled back | Pass: 0 rows, writes denied, every function refused |
+| Positive control with Account A's claims | Owner-run probe | Pass: own assessments, questions and attempts visible |
+| Diagnostic answers hidden until submission; practice keys only after checking; pending written marks not counted | Live owner test and disposable PostgreSQL | Pass |
+
+The probe was rehearsed on disposable PostgreSQL, including injected leaks that it reported, and leaves every row unchanged. Project and account identifiers are omitted. No security issue was found.

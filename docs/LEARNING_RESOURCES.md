@@ -2,7 +2,7 @@
 
 **Status:** accepted by the owner on 11 December 2026 after live generation and review of Biology notes and flashcards.
 
-Students generate, save, edit and study source-grounded **notes** and **flashcards** for confirmed topics. Quizzes and diagnostics remain later work and show honest empty states.
+Students generate, save, edit and study source-grounded **notes** and **flashcards** for confirmed topics. Quizzes and diagnostics are described in [assessments](ASSESSMENTS.md).
 
 ## Student workflow
 
