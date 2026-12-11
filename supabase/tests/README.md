@@ -40,3 +40,7 @@ For hosted 4A verification, `hosted_learning_resources_probe.sql` is run once by
 For Milestone 4B, apply `supabase/migrations/20261213000100_assessments.sql` after the learning resources migration and run `supabase/tests/assessments.sql`. It rehearses reservation, coverage and citation rejection, protected answer keys, duplicate reuse, the shared allowance, diagnostic and practice attempts, deterministic marking, retakes, archiving, removed sources and topics, and two-account and anonymous denial, then rolls back.
 
 For hosted 4B verification, `hosted_assessments_probe.sql` is run once by the owner in the Supabase SQL Editor after replacing its two email placeholders. It returns one table of expected and actual values and changes nothing.
+
+For Milestone 4C, apply `supabase/migrations/20261214000100_written_marking.sql` after the assessments migration and run `supabase/tests/written_marking.sql`. It rehearses rule marking, reservation checks, rejected excessive awards, truncation, criterion totals, missing items, single use of a reservation, the per-attempt run limit, the shared allowance and two-account, owner and anonymous write denial, then rolls back.
+
+For hosted 4C verification, `hosted_marking_probe.sql` is run once by the owner in the Supabase SQL Editor after replacing its two email placeholders. It returns one table of expected and actual values and changes nothing.

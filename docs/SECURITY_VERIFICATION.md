@@ -134,3 +134,16 @@ Run on 11 December 2026 against the hosted project after the owner applied migra
 | Diagnostic answers hidden until submission; practice keys only after checking; pending written marks not counted | Live owner test and disposable PostgreSQL | Pass |
 
 The probe was rehearsed on disposable PostgreSQL, including injected leaks that it reported, and leaves every row unchanged. Project and account identifiers are omitted. No security issue was found.
+
+## Milestone 4C · Written-answer marking
+
+Run on 11 December 2026 against the hosted project after the owner applied migration 7. No AI request was made and no mark was changed.
+
+| Check | Method | Result |
+|---|---|---|
+| No anonymous execution of the three marking functions; no client write grants on `assessment_answers` | Owner-run [probe](../supabase/tests/hosted_marking_probe.sql) | Pass |
+| Every AI-marked answer's marks equal its criteria total; no marks above the maximum; marking runs store no answer text | Owner-run probe | Pass |
+| The owner cannot write marks directly | Owner-run probe, rolled back | Pass: denied |
+| Account B reads A's answers, runs rule marking, reserves or finishes marking, or writes marks on A's attempt | Owner-run probe, rolled back | Pass: 0 rows, every function refused, writes denied |
+
+The probe was rehearsed on disposable PostgreSQL, including injected faults that it reported, and leaves every row unchanged. Marking functions still run with the student's own session, so a student calling them directly could only record marks on their own pending answers (see [assessments](ASSESSMENTS.md#written-answer-marking-milestone-4c)). No other security issue was found.

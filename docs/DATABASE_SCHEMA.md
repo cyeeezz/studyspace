@@ -49,3 +49,7 @@ Milestone 3C adds owner-scoped `topic_analysis_runs` and `topic_material_sources
 ## Implemented in Milestone 4B
 
 Migration 6 implements the planned questions, keys and attempts as `assessments`, `assessment_versions`, `assessment_topics`, `assessment_questions`, `assessment_answer_keys` (no client access), `assessment_citations`, `assessment_attempts`, `assessment_answers` (one row per leaf part) and `assessment_events`, and extends `resource_generation_runs` for quiz and diagnostic runs. Clients select their own rows; all writes and marking go through owner-checking functions. Mastery tables are not created yet. See [assessments](ASSESSMENTS.md#data-model).
+
+## Implemented in Milestone 4C
+
+Migration 7 adds `criteria`, `review_required`, `marking_run_id`, `marked_at` and `marking_failure` to `assessment_answers` (with `marked_by` now `rule` or `ai`), lets `resource_generation_runs` record `marking` runs linked to an attempt, and adds `mark_written_by_rule`, `reserve_written_marking` and `finish_written_marking`. Attempt summaries add `ai_assessed` and `review`.

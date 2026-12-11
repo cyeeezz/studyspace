@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ArrowRight, BookOpen, Check, Clock3, Layers, ListChecks } from 'lucide-react';
+import { ArrowRight, Check, Clock3 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useDemo } from './provider';
-import { Progress, Segmented, State, TaskCard } from './ui';
+import { Segmented, State, TaskCard } from './ui';
+import { ActivityButtons, SessionHeading, SessionOverview, StudyColumns, StudyHead, TopicSelects, studyModes } from './study-layout';
 import { type Subject, type Task } from '@/lib/demo';
 import { seedGraph } from '@/lib/graph';
 import { activities, activityComplete, activityLabels, applyProgress, assignedActivities, blankProgress, finishSession, assignedQuizPreset, type Activity, type SessionProgress } from '@/lib/learning';
@@ -18,7 +19,6 @@ import { learningResource, taskResource, type Flashcard, type LearningResource }
 import { attemptQuestions, withLegacyResponses } from '@/lib/quiz-bank';
 import { summariseQuiz } from '@/lib/assessment';
 
-const activityIcons = { Notes: BookOpen, Flashcards: Layers, Quiz: ListChecks };
 type SaveProgress = (change: (current: SessionProgress) => SessionProgress) => void;
 
 export function Study() {
@@ -46,12 +46,13 @@ function StudyView({ taskId, subjectId, topicId, initialMode, requested }: { tas
   const title = guided ? task?.title : topic?.title;
   const progressKey = task?.id ?? `free:${subject?.id}:${topic?.id}`;
   return <>
-    <div className="page-head row spread wrap"><div><h1>Study</h1><p>Work through a session or practise a topic independently.</p><Link className="text-link" href={`/study?diagnostic=1&subject=${subject?.id ?? ''}`}>Try a sample diagnostic</Link></div><Segmented options={['Guided study', 'Free study']} value={mode} onChange={setMode} label="Study mode" /></div>
-    <div className="dashboard study-layout"><div className="stack">{title && subject ? <Lesson key={progressKey} progressKey={progressKey} resource={resource} title={title} subject={subject} task={task} requested={!guided ? requested : undefined} /> : <State>{subject && !guided ? 'No learning materials for this selection. Document processing and AI-generated resources are planned for a later milestone.' : 'Choose a task or topic to begin.'}</State>}</div>
-    <aside className="stack"><h2>{guided ? 'Study sessions' : 'Choose a topic'}</h2>{guided ? state.tasks.map(item => {
-      const owner = state.subjects.find(subject => subject.id === item.subject);
-      return owner && <TaskCard key={item.id} task={item} subject={owner}><button className="button small" disabled={activeTask === item.id} onClick={() => setTask(item.id)}>{activeTask === item.id ? 'Session open' : 'Open session'}</button></TaskCard>;
-    }) : <div className="card stack"><label>Subject<select value={subjectIdValue} onChange={event => { setSubject(event.target.value); setTopic(''); }}>{state.subjects.map(subject => <option key={subject.id} value={subject.id}>{subject.name}</option>)}</select></label><label>Topic<select value={topic?.id ?? ''} onChange={event => setTopic(event.target.value)}>{!topic && <option value="">{topics.length ? 'Choose a topic' : 'No topics'}</option>}{topics.map(topic => <option key={topic.id} value={topic.id}>{topic.title}</option>)}</select></label></div>}</aside></div>
+    <StudyHead switcher={<Segmented options={studyModes} value={mode} onChange={setMode} label="Study mode" />}
+      diagnostic={<Link className="text-link" href={`/study?diagnostic=1&subject=${subject?.id ?? ''}`}>Try a sample diagnostic</Link>} />
+    <StudyColumns main={title && subject ? <Lesson key={progressKey} progressKey={progressKey} resource={resource} title={title} subject={subject} task={task} requested={!guided ? requested : undefined} /> : <State>{subject && !guided ? 'No learning materials for this selection. Document processing and AI-generated resources are planned for a later milestone.' : 'Choose a task or topic to begin.'}</State>}
+      aside={<><h2>{guided ? 'Study sessions' : 'Choose a topic'}</h2>{guided ? state.tasks.map(item => {
+        const owner = state.subjects.find(subject => subject.id === item.subject);
+        return owner && <TaskCard key={item.id} task={item} subject={owner}><button className="button small" disabled={activeTask === item.id} onClick={() => setTask(item.id)}>{activeTask === item.id ? 'Session open' : 'Open session'}</button></TaskCard>;
+      }) : <TopicSelects subjects={state.subjects} subject={subjectIdValue} topics={topics} topic={topic?.id ?? ''} onSubject={id => { setSubject(id); setTopic(''); }} onTopic={setTopic} />}</>} />
   </>;
 }
 
@@ -76,16 +77,16 @@ function Lesson({ progressKey, resource, title, subject, task, requested }: { pr
   const firstSubmitted = progress.attempts.find(attempt => attempt.submitted);
   const result = firstSubmitted && resource && summariseQuiz(attemptQuestions(firstSubmitted, resource), withLegacyResponses(firstSubmitted));
   return <section className="card lesson stack">
-    <header className={`session-heading tone-${subject.colour}`}><div className="row spread wrap"><span className="session-subject">{subject.name} · {task ? 'Guided session' : 'Free study'}</span>{task && <span className="row quiet"><Clock3 size={15} /> {task.minutes} min</span>}</div><h2>{title}</h2>{resource && <p>{resource.objective}</p>}</header>
+    <SessionHeading colour={subject.colour} subject={subject.name} label={task ? 'Guided session' : 'Free study'} title={title} detail={resource?.objective}
+      extra={task && <span className="row quiet"><Clock3 size={15} /> {task.minutes} min</span>} />
     {!resource ? <State>No sample resources for this topic. Document processing and AI-generated resources are planned for a later milestone.</State> : <>
-      {task && <div className="session-overview stack"><div className="row spread wrap"><strong>Session progress</strong><span>{completed}/{assigned.length} activities complete</span></div><Progress value={Math.round(completed / assigned.length * 100)} label="Session progress" />
-      {recommended && <div className="row spread wrap"><span className="quiet">Recommended next · {activityLabels[recommended]}</span>{progress.started[recommended] && <button className="text-link" onClick={() => { select(recommended); activityPanel.current?.focus(); }}>Resume study <ArrowRight size={15} /></button>}</div>}
-      {task.done && completed < assigned.length && <State kind="success">This session was completed in the earlier demo. Activities are available for practice.</State>}</div>}
-      <div className="activity-list" role="group" aria-label={task ? 'Assigned activities' : 'Study resources'}>{assigned.map(activity => {
-        const Icon = activityIcons[activity];
-        const status = activityComplete(progress, activity, resource) ? 'Completed' : progress.started[activity] ? 'In progress' : 'Not started';
-        return <button key={activity} className="activity-button" aria-pressed={current === activity} onClick={() => select(activity)}><Icon size={18} /><span><strong>{activity}</strong><small>{status}</small></span></button>;
-      })}</div>
+      {task && <SessionOverview completed={completed} total={assigned.length} recommended={recommended && activityLabels[recommended]}
+        resume={recommended && progress.started[recommended] && <button className="text-link" onClick={() => { select(recommended); activityPanel.current?.focus(); }}>Resume study <ArrowRight size={15} /></button>}>
+        {task.done && completed < assigned.length && <State kind="success">This session was completed in the earlier demo. Activities are available for practice.</State>}</SessionOverview>}
+      <ActivityButtons label={task ? 'Assigned activities' : 'Study resources'} items={assigned.map(activity => ({
+        key: activity, pressed: current === activity, onSelect: () => select(activity),
+        status: activityComplete(progress, activity, resource) ? 'Completed' : progress.started[activity] ? 'In progress' : 'Not started',
+      }))} />
       <div ref={activityPanel} className="stack" tabIndex={-1}>
       {current === 'Notes' && <div className="reading notes-body"><h3>Compiled notes</h3><NotesBody body={resource.notes} />{resource.code && <pre className="overflow-x-auto"><code>{resource.code}</code></pre>}{currentComplete ? <State kind="success">Notes reviewed.</State> : <button className="button primary" onClick={() => saveCurrent(previous => ({ ...previous, notesReviewed: true, started: { ...previous.started, Notes: true } }))}><Check size={17} /> Mark as reviewed</button>}</div>}
       {current === 'Flashcards' && <CardReview cards={resource.cards} progress={progress} save={saveCurrent} />}

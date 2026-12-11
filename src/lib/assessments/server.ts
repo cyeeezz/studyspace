@@ -11,14 +11,15 @@ import {
   assessmentLimits, assessmentModelSchema, AssessmentValidationError, convertBatch, planBatches, writtenLimit,
   type AnswerView, type AssessmentList, type AssessmentListItem, type AttemptView, type DraftQuestion, type GenerateAssessment, type QuestionRow, type Summary, type TopicContext,
 } from './model';
+import { convertMarking, markingEnvelope, markingInstructions, markingLimits, markingModelSchema, MarkingValidationError, type MarkingItem, type MarkingResult } from './marking';
 
 export type AssessmentContext = { client: SupabaseClient; owner: string; subject: string };
 export class AssessmentError extends Error {
   constructor(readonly status: number, message: string, readonly details: Record<string, unknown> = {}) { super(message); }
 }
 // PostgREST reports missing tables or functions separately, which means the assessment migration is not applied yet.
-const unavailable = (error?: { code?: string } | null) => error?.code && ['PGRST205', 'PGRST202', '42P01', '42883'].includes(error.code)
-  ? new AssessmentError(503, 'Quizzes need a database update that has not been applied yet. Saved notes and flashcards still work.')
+const unavailable = (error?: { code?: string } | null) => error?.code && ['PGRST205', 'PGRST202', 'PGRST204', '42P01', '42883', '42703'].includes(error.code)
+  ? new AssessmentError(503, 'Quizzes need a database update that has not been applied yet. Saved notes and flashcards still work, and your quiz results return once it is applied.')
   : new AssessmentError(503, 'Assessments are temporarily unavailable. Try again shortly.');
 
 type TopicRow = { id: string; title: string; summary: string; objectives: string; parent_id: string | null };
@@ -49,8 +50,14 @@ async function topicChunks({ client, owner, subject }: AssessmentContext, topicI
 }
 
 const allowanceSchema = z.object({ limit: z.number().int(), used: z.number().int(), available_at: z.string().nullable() });
-const summarySchema = z.object({ earned: z.coerce.number(), assessed: z.coerce.number(), pending: z.coerce.number(), unanswered: z.coerce.number(), available: z.coerce.number() });
-const parseSummary = (value: unknown): Summary | null => { const parsed = summarySchema.safeParse(value); return parsed.success ? parsed.data : null; };
+const summarySchema = z.object({ earned: z.coerce.number(), assessed: z.coerce.number(), pending: z.coerce.number(), unanswered: z.coerce.number(), available: z.coerce.number(),
+  ai_assessed: z.coerce.number().default(0), review: z.coerce.number().default(0) });
+const parseSummary = (value: unknown): Summary | null => {
+  const parsed = summarySchema.safeParse(value);
+  if (!parsed.success) return null;
+  const { ai_assessed: aiAssessed, ...rest } = parsed.data;
+  return { ...rest, aiAssessed };
+};
 
 export async function listAssessments(context: AssessmentContext, filter: { topic?: string; kind?: 'quiz' | 'diagnostic' }): Promise<AssessmentList> {
   const { client, owner, subject } = context;
@@ -138,6 +145,9 @@ function instructions(kind: 'quiz' | 'diagnostic', allowed: QuestionType[], diff
     'Fill every field. Fields that do not apply are empty lists, empty strings or null. For written questions set options, correct, blanks, units to [] and value, tolerance to null.',
     'Make each question unambiguous with exactly one defensible answer (or the stated set for multiple-select). Distractors must be plausible and drawn from the material, similar in length and style to the correct answer, with no grammatical or wording cues. Never use "all of the above" or "none of the above".',
     'Never refer to diagrams, figures, images, tables or graphs the student cannot see, and never ask about document headings, learning objectives, page layout or "quick check" sections.',
+    'Difficulty means cognitive demand, not length or complicated wording: Easy recalls or recognises one idea; Medium explains, applies or compares two ideas, or uses a stated relationship in a one-step calculation; Hard applies ideas to an unfamiliar situation from the material, links several steps or ideas, interprets information or evaluates. Keep wording plain at every level.',
+    'Prefer questions that ask why or how, apply an idea to a situation described in the material, compare two things, order or explain a process, interpret given information, or calculate with values and relationships the material states, over questions that ask the student to restate a definition.',
+    'Written rubrics must support partial credit: 2 to 6 distinct criteria, each worth 1 or 2 marks, each describing one point or step a marker can judge on its own. Phrase criteria by meaning (for example "Explains that ... because ...") and add "accept equivalent wording" or named alternatives where several correct answers exist. For calculations give separate method and answer criteria, with units where needed. The model answer must earn every criterion.',
     difficulty === 'Mixed' ? 'Use a mix of Easy, Medium and Hard questions, progressing in difficulty.' : `Make every question ${difficulty} difficulty.`,
     'Each explanation states why the answer is correct, using the passages. Do not repeat a question or ask the same thing twice in different words, including the questions listed in avoid.',
     'The response must be complete JSON within a limited length, so keep prompts and explanations concise.',
@@ -282,6 +292,17 @@ export async function generateAssessment(context: AssessmentContext, input: Gene
 }
 
 const location = (page: number | null) => page === null ? 'Pasted text' : `Page ${page}`;
+type AnswerRow = {
+  id: string; question_id: string; part: string; response: unknown; status: AnswerView['status']; marks: number | string | null; max_marks: number; checked_at: string | null;
+  marked_by: 'rule' | 'ai' | null; criteria: { id: string; awarded: number | string; max: number | string; evidence?: string }[] | null; feedback: AnswerView['feedback'];
+  review_required: boolean | null; marking_failure: string | null;
+};
+const answerView = (row: AnswerRow): AnswerView => ({
+  id: row.id, question: row.question_id, part: row.part, response: row.response, status: row.status, marks: row.marks === null ? null : Number(row.marks), maxMarks: row.max_marks,
+  checked: !!row.checked_at, markedBy: row.marked_by ?? null, reviewRequired: !!row.review_required, markingFailure: row.marking_failure ?? null,
+  criteria: row.criteria ? row.criteria.map(item => ({ id: item.id, awarded: Number(item.awarded), max: Number(item.max), evidence: item.evidence })) : null,
+  feedback: row.feedback ?? null,
+});
 
 export async function readAttempt(context: AssessmentContext, attemptId: string): Promise<AttemptView> {
   const { client, owner, subject } = context;
@@ -294,12 +315,12 @@ export async function readAttempt(context: AssessmentContext, attemptId: string)
       .maybeSingle<{ id: string; kind: 'quiz' | 'diagnostic'; title: string; created_at: string }>(),
     client.from('assessment_questions').select('id,position,topic_id,topic_title,type,difficulty,skill,prompt,marks,content').eq('owner_id', owner).eq('subject_id', subject)
       .eq('version_id', attempt.data.version_id).order('position').returns<QuestionRow[]>(),
-    client.from('assessment_answers').select('question_id,part,response,status,marks,max_marks,checked_at').eq('owner_id', owner).eq('subject_id', subject).eq('attempt_id', attemptId)
-      .returns<{ question_id: string; part: string; response: unknown; status: AnswerView['status']; marks: number | string | null; max_marks: number; checked_at: string | null }[]>(),
+    client.from('assessment_answers').select('id,question_id,part,response,status,marks,max_marks,checked_at,marked_by,criteria,feedback,review_required,marking_failure').eq('owner_id', owner).eq('subject_id', subject).eq('attempt_id', attemptId)
+      .returns<AnswerRow[]>(),
     client.rpc('review_assessment_attempt', { p_attempt: attemptId }),
     client.from('assessment_topics').select('topic_id').eq('owner_id', owner).eq('subject_id', subject).eq('assessment_id', attempt.data.assessment_id).returns<{ topic_id: string }[]>(),
   ]);
-  if (assessment.error || !assessment.data || questions.error || answers.error || keys.error || topics.error) throw unavailable();
+  if (assessment.error || !assessment.data || questions.error || answers.error || keys.error || topics.error) throw unavailable(answers.error ?? questions.error ?? keys.error);
   const questionIds = questions.data.map(question => question.id);
   const topicIds = topics.data.map(topic => topic.topic_id);
   const [citations, titles, resources] = await Promise.all([
@@ -317,7 +338,7 @@ export async function readAttempt(context: AssessmentContext, attemptId: string)
       ordinal: row.ordinal, title: row.document_title, location: location(row.page_number), removed: row.chunk_id === null,
       href: row.document_chunks ? `/account/subjects?subject=${subject}&material=${row.document_chunks.document_id}#materials` : undefined,
     })) })),
-    answers: answers.data.map(row => ({ question: row.question_id, part: row.part, response: row.response, status: row.status, marks: row.marks === null ? null : Number(row.marks), maxMarks: row.max_marks, checked: !!row.checked_at })),
+    answers: answers.data.map(answerView),
     keys: (keys.data ?? {}) as AttemptView['keys'],
     topics: titles.data.map(topic => ({ id: topic.id, title: topic.title, hasNotes: resources.data.some(row => row.topic_id === topic.id && row.kind === 'notes'), hasCards: resources.data.some(row => row.topic_id === topic.id && row.kind === 'flashcards') })),
   };
@@ -345,3 +366,116 @@ export const submitAttempt = (context: AssessmentContext, attempt: string, respo
   call<Summary>(context, 'submit_assessment_attempt', { p_attempt: attempt, p_responses: responses }, 'This attempt is unavailable.');
 export const archiveAssessment = (context: AssessmentContext, assessment: string) => call<boolean>(context, 'archive_assessment', { p_assessment: assessment }, 'This assessment is unavailable.');
 
+const markingFinishSchema = z.object({ status: z.enum(['applied', 'failed']), marked: z.number(), requested: z.number(), summary: z.unknown() });
+const markingMessages: Record<string, string> = {
+  truncated: 'The marking response was cut off.', schema: 'The marking response did not meet the required format.', invalid_json: 'The marking response could not be read.',
+  invalid: 'The marking results did not match the marking criteria.', missing: 'Some answers were not returned by the marker.',
+  not_sent: 'Marking could not be started. It did not count towards your limit.', rate_limit: 'The marking service is busy.', unavailable: 'The marking service could not complete the request.',
+};
+
+// Marks pending written answers of a submitted attempt: first by rule (non-answers and exact model answers, no AI),
+// then by rubric in up to three bounded requests of four answers. Results are validated per criterion here and again in
+// the database, which computes every total. Failed items stay pending with their text and can be retried explicitly.
+export async function markWrittenAnswers(context: AssessmentContext, attemptId: string) {
+  const { client, owner, subject } = context;
+  const rule = await client.rpc('mark_written_by_rule', { p_attempt: attemptId });
+  if (rule.error) throw unavailable(rule.error);
+  if (rule.data === null) throw new AssessmentError(404, 'Submit this attempt before marking written answers.');
+  const view = await readAttempt(context, attemptId);
+  const pending = view.answers.filter(answer => answer.status === 'pending' && typeof answer.response === 'string' && answer.response.trim());
+  if (!pending.length) return { status: 'complete' as const, marked: Number(rule.data), remaining: 0, summary: view.attempt.summary };
+  if (analysisAvailability() !== 'enabled') throw new AssessmentError(503, 'Marking written answers isn’t available right now. Your answers are saved.');
+  const selected = pending.slice(0, markingLimits.itemsPerRun);
+  const questionIds = [...new Set(selected.map(answer => answer.question))];
+  const citations = await client.from('assessment_citations').select('question_id,ordinal,chunk_id').eq('owner_id', owner).eq('subject_id', subject).in('question_id', questionIds)
+    .returns<{ question_id: string; ordinal: number; chunk_id: string | null }[]>();
+  if (citations.error) throw unavailable(citations.error);
+  const chunkIds = [...new Set(citations.data.map(row => row.chunk_id).filter((id): id is string => !!id))].slice(0, markingLimits.sourcesPerRun);
+  const chunks = chunkIds.length ? await client.from('document_chunks').select('id,page_number,content,documents(title,status)').eq('owner_id', owner).eq('subject_id', subject).in('id', chunkIds)
+    .returns<{ id: string; page_number: number | null; content: string; documents: { title: string; status: string } | null }[]>() : { data: [], error: null };
+  if (chunks.error) throw unavailable(chunks.error);
+  const ready = chunks.data.filter(chunk => chunk.documents?.status === 'ready');
+  const labelOf = new Map(ready.map((chunk, index) => [chunk.id, sourceLabel(index)]));
+  const items: MarkingItem[] = selected.map((answer, index): MarkingItem => {
+    const question = view.questions.find(row => row.id === answer.question)!;
+    const key = view.keys[answer.question] ?? {};
+    const part = answer.part === 'main' ? key : ((key.parts as Record<string, unknown>[] | undefined) ?? []).find(item => item.id === answer.part) ?? {};
+    const partPrompt = answer.part === 'main' ? question.prompt
+      : `${question.prompt}\n(${answer.part}) ${((question.content.parts as { id: string; prompt: string }[] | undefined) ?? []).find(item => item.id === answer.part)?.prompt ?? ''}`;
+    const own = citations.data.filter(row => row.question_id === answer.question && row.chunk_id && labelOf.has(row.chunk_id));
+    return {
+      label: `w${index + 1}`, answer: answer.id, question: answer.question, prompt: partPrompt, type: part.type === 'long' ? 'long' : 'short', marks: answer.maxMarks,
+      model: String(part.model ?? ''), rubric: (part.rubric as MarkingItem['rubric'] | undefined) ?? [], response: String(answer.response),
+      sources: own.map(row => labelOf.get(row.chunk_id!)!), sourceOrdinals: Object.fromEntries(own.map(row => [labelOf.get(row.chunk_id!)!, row.ordinal])),
+    };
+  }).filter(item => item.rubric.length > 0);
+  if (!items.length) throw new AssessmentError(422, 'These answers have no marking criteria, so they cannot be marked.');
+  let inference: ReturnType<typeof createInferenceClient>;
+  try { inference = createInferenceClient(); } catch { throw unavailable(); }
+  const used = new Set(items.flatMap(item => item.sources));
+  const sources = ready.filter(chunk => used.has(labelOf.get(chunk.id)!));
+  const hash = createHash('sha256').update(JSON.stringify(['marking-v1', attemptId, items.map(item => [item.answer, item.response])])).digest('hex');
+  const reserved = await client.rpc('reserve_written_marking', { p_attempt: attemptId, p_answers: items.map(item => item.answer), p_hash: hash, p_sources: sources.map(chunk => chunk.id) });
+  if (reserved.error) throw unavailable(reserved.error);
+  const state = reserved.data?.state;
+  if (state === 'done') throw new AssessmentError(409, 'These answers have already been marked. Refresh to see the results.');
+  if (state === 'busy') throw new AssessmentError(409, 'Something is already being generated or marked. Try again in a moment.');
+  if (state === 'missing') throw new AssessmentError(404, 'This attempt is unavailable.');
+  if (state === 'limit') {
+    const limit = limitSchema.safeParse(reserved.data);
+    const reason = limit.success ? limit.data.reason ?? 'unknown' : 'unknown';
+    const messages: Record<string, string> = {
+      attempt: 'This attempt has reached its marking limit. Your answers and any marks so far are saved.', cooldown: 'Please wait a few seconds before marking again.',
+      daily: 'Generation limit reached.', global: 'Studyspace has reached its generation limit for today. Try again later.', busy: 'The marking service is busy. Try again in a few minutes.',
+    };
+    throw new AssessmentError(429, messages[reason] ?? 'The limit has been reached. Try again later.', { limit: reason, availableAt: limit.success ? limit.data.available_at ?? null : null });
+  }
+  if (state !== 'reserved') throw new AssessmentError(400, 'These answers have changed. Refresh and try again.');
+
+  const results: MarkingResult[] = [];
+  const usage: InferenceUsage[] = [];
+  let failure: string | null = null;
+  let detail = '';
+  let invalid = 0;
+  let requests = 0;
+  const batches = Array.from({ length: Math.ceil(items.length / markingLimits.itemsPerRequest) }, (_, index) => items.slice(index * markingLimits.itemsPerRequest, (index + 1) * markingLimits.itemsPerRequest));
+  for (const batch of batches) {
+    const labels = new Set(batch.flatMap(item => item.sources));
+    const prompt = markingEnvelope(batch, sources.filter(chunk => labels.has(labelOf.get(chunk.id)!)).map(chunk => ({ id: labelOf.get(chunk.id)!, document: chunk.documents?.title, page: chunk.page_number, text: chunk.content })));
+    if (Buffer.byteLength(prompt) > markingLimits.promptBytes) { failure = 'invalid'; detail = 'input too large'; break; }
+    try {
+      requests++;
+      const generated = await inference.generateJsonWithUsage({ prompt, instructions: markingInstructions, maxTokens: markingLimits.requestTokens, reasoningEffort: 'low' }, markingModelSchema);
+      if (generated.usage) usage.push(generated.usage);
+      const converted = convertMarking(generated.data, batch);
+      results.push(...converted.results);
+      invalid += converted.invalid.length;
+    } catch (error) {
+      if (error instanceof MarkingValidationError) { failure = 'invalid'; detail = error.message; }
+      else {
+        failure = classifyFailure(error);
+        if (error instanceof InferenceError) { if (error.usage) usage.push(error.usage); detail = error.stage ?? error.code; } else detail = 'validation';
+      }
+      break;
+    }
+  }
+  const tokens = usage.reduce((sum, item) => sum + (item.completion_tokens ?? 0), 0);
+  const reasoning = usage.reduce((sum, item) => sum + (item.completion_tokens_details?.reasoning_tokens ?? 0), 0);
+  // Counts and fixed messages only: never answers, feedback or credentials.
+  (failure || invalid ? console.warn : console.info)(`[assessment-marking] run=${String(reserved.data.id).slice(0, 8)} answers=${items.length} marked=${results.length} invalid=${invalid}`
+    + ` requests=${requests}/${batches.length} outcome=${failure ?? 'saved'} completion_tokens=${usage.length ? tokens : '-'} reasoning_tokens=${usage.length ? reasoning : '-'}${detail ? ` detail="${detail}"` : ''}`);
+  const saved = await client.rpc('finish_written_marking', {
+    p_run: reserved.data.id, p_reservation: reserved.data.reservation, p_results: results,
+    p_usage: usage.length ? { completion_tokens: tokens, reasoning_tokens: reasoning, requests } : null, p_failure: failure,
+  });
+  const finished = markingFinishSchema.safeParse(saved.data);
+  if (saved.error || !finished.success) throw new AssessmentError(503, 'The marking results could not be saved. Your answers are kept; try again shortly.');
+  const remaining = pending.length - finished.data.marked;
+  if (finished.data.status === 'failed') {
+    throw new AssessmentError(502, `${markingMessages[failure ?? (invalid ? 'invalid' : 'missing')] ?? markingMessages.unavailable} No answers were marked; your answers are saved and you can retry.`);
+  }
+  return {
+    status: remaining ? 'partial' as const : 'complete' as const, marked: finished.data.marked + Number(rule.data), remaining, summary: parseSummary(finished.data.summary),
+    message: remaining ? `${remaining} written ${remaining === 1 ? 'answer is' : 'answers are'} still awaiting marking.${failure ? ` ${markingMessages[failure] ?? ''}` : ''}` : undefined,
+  };
+}

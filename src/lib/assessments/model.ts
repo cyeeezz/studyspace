@@ -240,10 +240,15 @@ export function convertBatch(output: AssessmentOutput, plan: BatchPlan, context:
 // --- Views shared by the server and the client ---------------------------------------------------------------
 
 export type AnswerStatus = 'saved' | 'marked' | 'pending' | 'unanswered';
-export type AnswerView = { question: string; part: string; response: unknown; status: AnswerStatus; marks: number | null; maxMarks: number; checked: boolean };
+export type CriterionView = { id: string; awarded: number; max: number; evidence?: string };
+export type FeedbackView = { explanation: string; correct: string[]; missing: string[]; misconceptions: string[]; improvement: string; sources: number[] };
+export type AnswerView = {
+  id: string; question: string; part: string; response: unknown; status: AnswerStatus; marks: number | null; maxMarks: number; checked: boolean;
+  markedBy: 'rule' | 'ai' | null; criteria: CriterionView[] | null; feedback: FeedbackView | null; reviewRequired: boolean; markingFailure: string | null;
+};
 export type QuestionRow = { id: string; position: number; topic_id: string | null; topic_title: string; type: QuestionType; difficulty: 'Easy' | 'Medium' | 'Hard'; skill: Skill; prompt: string; marks: number; content: Record<string, unknown> };
 export type SourceRef = { ordinal: number; title: string; location: string; removed: boolean; href?: string };
-export type Summary = { earned: number; assessed: number; pending: number; unanswered: number; available: number };
+export type Summary = { earned: number; assessed: number; pending: number; unanswered: number; available: number; aiAssessed: number; review: number };
 export type AttemptView = {
   assessment: { id: string; kind: AssessmentKind; title: string; createdAt: string };
   attempt: { id: string; mode: 'practice' | 'diagnostic'; startedAt: string; submittedAt: string | null; summary: Summary | null };

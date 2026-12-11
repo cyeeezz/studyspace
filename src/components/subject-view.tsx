@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { State, SubjectIcon } from './ui';
 import type { Colour } from '@/lib/demo';
@@ -34,4 +35,9 @@ export function TopicCards({ colour, topics, empty }: { colour: Colour; topics: 
   return <div className="topic-grid">{topics.map(topic => <article className={`reading tone-${colour}`} key={topic.id}>
     <h3>{topic.title}</h3>{topic.summary && <p>{topic.summary}</p>}{topic.actions}
   </article>)}</div>;
+}
+
+export function SubjectStudyActions({ studyHref, diagnosticHref, diagnosticLabel }: { studyHref: string; diagnosticHref?: string; diagnosticLabel: string }) {
+  return <><p>Open free study with this subject selected.</p><Link className="button primary" href={studyHref}>Open subject study <ArrowRight size={17} /></Link>
+    {diagnosticHref && <Link className="text-link" href={diagnosticHref}>{diagnosticLabel}</Link>}</>;
 }

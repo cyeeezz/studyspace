@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ArrowRight, Pencil, Plus } from 'lucide-react';
 import { KnowledgeMap } from '@/components/knowledge-map';
 import { State } from '@/components/ui';
-import { SubjectCards, SubjectHeader, SubjectTabLinks, TopicCards, subjectTabs, tabKeys, type SubjectTab } from '@/components/subject-view';
+import { SubjectCards, SubjectHeader, SubjectStudyActions, SubjectTabLinks, TopicCards, subjectTabs, tabKeys, type SubjectTab } from '@/components/subject-view';
 import { DialogButton } from '@/components/personal/dialog-button';
 import { ConfirmChange, ExamFields, SubjectFields, TopicFields } from '@/components/personal/fields';
 import { PersonalMaterials } from '@/components/personal/materials';
@@ -85,9 +85,8 @@ export default async function PersonalSubjects({ searchParams }: { searchParams:
       </>}
       {tab === 'Knowledge Map' && <div id="knowledge-map"><KnowledgeMap subject={{ ...subject, exam: '', mastery: null, topics: [] }} personal={{ graph, move: movePersonalTopic.bind(null, subject.id) }} /></div>}
       {tab === 'Materials' && <PersonalMaterials embedded subject={subject.id} name={subject.name} topics={topics} initialMaterial={query.material} analysis={analysisAvailability()} />}
-      {tab === 'Study' && <><p>Open study with this subject selected.</p>
-        <Link className="button primary" href={`/account/study?subject=${subject.id}`}>Open subject study <ArrowRight size={17} /></Link>
-        {topics.length > 0 && <Link className="text-link" href={`/account/study?subject=${subject.id}&diagnostic=1`}>Take a diagnostic</Link>}</>}
+      {tab === 'Study' && <SubjectStudyActions studyHref={`/account/study?mode=free&subject=${subject.id}`} diagnosticLabel="Take a diagnostic"
+        diagnosticHref={topics.length > 0 ? `/account/study?subject=${subject.id}&diagnostic=1` : undefined} />}
     </section>}
   </>;
 }

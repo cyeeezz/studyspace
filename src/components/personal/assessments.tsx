@@ -39,7 +39,7 @@ function SavedList({ items, busy, onOpen, onRetake, onArchive }: {
   return <div className="stack">{items.map(item => <article key={item.id} className="reading stack">
     <div className="row spread wrap"><strong>{item.title}</strong><small className="quiet">{item.questionCount} questions · {item.marks} marks · {dated(item.createdAt)}</small></div>
     {item.kind === 'diagnostic' && <small className="quiet">{item.topics.join(' · ')}</small>}
-    <small>{item.lastAttempt ? `Last result · ${item.lastAttempt.summary.assessed ? `${item.lastAttempt.summary.earned}/${item.lastAttempt.summary.assessed} automatically marked` : 'nothing marked automatically'}${item.lastAttempt.summary.pending ? ` · ${item.lastAttempt.summary.pending} awaiting marking` : ''}` : item.openAttempt ? 'In progress' : 'Not started'}</small>
+    <small>{item.lastAttempt ? `Last result · ${item.lastAttempt.summary.assessed ? `${item.lastAttempt.summary.earned}/${item.lastAttempt.summary.assessed} marked` : 'nothing marked yet'}${item.lastAttempt.summary.pending ? ` · ${item.lastAttempt.summary.pending} awaiting marking` : ''}` : item.openAttempt ? 'In progress' : 'Not started'}</small>
     <div className="row wrap">
       {item.openAttempt ? <button className="button small primary" disabled={busy} onClick={() => onOpen(item)}><Play size={15} /> Resume</button>
         : !item.lastAttempt && <button className="button small primary" disabled={busy} onClick={() => onOpen(item)}><Play size={15} /> Start</button>}
@@ -57,7 +57,7 @@ function Formats({ value, onChange }: { value: QuestionType[]; onChange: (value:
 }
 
 // Shared list, generation and runner for one assessment kind.
-function useAssessments(subject: string, kind: AssessmentKind, topic?: string) {
+function useAssessments(subject: string, kind: AssessmentKind, topic?: string, onChange?: () => void) {
   const request = useAssessmentRequest(subject);
   const [list, setList] = useState<AssessmentList | null>(null);
   const [active, setActive] = useState<string | null>(null);
@@ -65,9 +65,9 @@ function useAssessments(subject: string, kind: AssessmentKind, topic?: string) {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState('');
   const load = useCallback(async () => {
-    try { setList(await request<AssessmentList>(topic ? `&topic=${topic}&kind=${kind}` : `&kind=${kind}`)); setError(''); }
+    try { setList(await request<AssessmentList>(topic ? `&topic=${topic}&kind=${kind}` : `&kind=${kind}`)); setError(''); onChange?.(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Assessments are temporarily unavailable.'); }
-  }, [request, topic, kind]);
+  }, [request, topic, kind, onChange]);
   useEffect(() => { const handle = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(handle); }, [load]);
   async function run(message: string, action: () => Promise<void>) {
     if (busy) return;
@@ -88,12 +88,12 @@ function useAssessments(subject: string, kind: AssessmentKind, topic?: string) {
   });
   const archive = (item: AssessmentListItem) => run('Removing…', async () => { await request('&action=archive', { assessment: item.id }); await load(); });
   const runner = active && <AssessmentRunner key={active} subject={subject} attemptId={active} request={request}
-    onExit={() => { setActive(null); void load(); }} onRetake={assessment => void start(assessment)} />;
+    onExit={() => { setActive(null); void load(); }} onRetake={assessment => void start(assessment)} onChange={onChange} />;
   return { list, active, setActive, error, notice, busy, start, generate, archive, runner, load };
 }
 
-export function QuizPanel({ subject, topic, topicTitle }: { subject: string; topic: string; topicTitle: string }) {
-  const state = useAssessments(subject, 'quiz', topic);
+export function QuizPanel({ subject, topic, topicTitle, onChange }: { subject: string; topic: string; topicTitle: string; onChange?: () => void }) {
+  const state = useAssessments(subject, 'quiz', topic, onChange);
   const [count, setCount] = useState<number>(assessmentLimits.quiz.default);
   const [difficulty, setDifficulty] = useState<typeof difficulties[number]>('Mixed');
   const [formats, setFormats] = useState<QuestionType[]>(allTypes);

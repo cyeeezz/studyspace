@@ -184,12 +184,28 @@ describe('assessment marking and results', () => {
     expect(marked).toContain('1/1 marks');
   });
 
+  it('shows criterion-level AI marking feedback, and labels demo marking as simulated', () => {
+    const written = toQuizQuestion(rows[5], keys[5]);
+    const ai = renderToStaticMarkup(createElement(QuestionFeedback, { question: written, attempt: { responses: { q5: 'Mitochondria make ATP.' } }, marks: { q5: {
+      status: 'marked', marks: 1, markedBy: 'ai', reviewRequired: true, criteria: [{ id: '1', awarded: 1, max: 1, evidence: 'make ATP' }, { id: '2', awarded: 0, max: 1 }],
+      feedback: { explanation: 'Partly correct.', correct: ['Links mitochondria to ATP'], missing: ['High energy demand'], misconceptions: [], improvement: 'Explain the demand.' } } } }));
+    for (const text of ['1/2 marks · AI-assisted marking', 'Flagged for review', 'What you did well', 'Missing or incorrect', 'How to improve', 'Marking criteria', 'Links mitochondria to ATP · 1/1', '“make ATP”', 'not an official mark scheme', 'Model answer']) expect(ai).toContain(text);
+    const failed = renderToStaticMarkup(createElement(QuestionFeedback, { question: written, attempt: { responses: { q5: 'x' } }, marks: { q5: { status: 'pending', marks: null, markingFailure: 'truncated' } } }));
+    expect(failed).toContain('Awaiting marking');
+    expect(failed).toContain('can be marked again');
+    const demo = renderToStaticMarkup(createElement(QuestionFeedback, { question: written, attempt: { responses: { q5: 'x' }, selfAssessment: { q5: ['1'] } }, onAssess: () => {} }));
+    expect(demo).toContain('Simulated marking · demo only, no AI used');
+    expect(demo).toContain('1/2 marks');
+    expect(demo).not.toContain('AI-assisted marking');
+  });
+
   it('reports topic evidence from marked answers only, never counting pending or unanswered marks as wrong', () => {
+    const base = { id: 'answer', markedBy: null, criteria: null, feedback: null, reviewRequired: false, markingFailure: null };
     const answers = [
-      { question: 'q0', part: 'main', response: 'a', status: 'marked' as const, marks: 1, maxMarks: 1, checked: true },
-      { question: 'q5', part: 'main', response: 'x', status: 'pending' as const, marks: null, maxMarks: 2, checked: true },
-      { question: 'q6', part: 'main', response: null, status: 'unanswered' as const, marks: null, maxMarks: 4, checked: true },
-      { question: 'q1', part: 'main', response: ['a'], status: 'marked' as const, marks: 0, maxMarks: 2, checked: true },
+      { ...base, question: 'q0', part: 'main', response: 'a', status: 'marked' as const, marks: 1, maxMarks: 1, checked: true },
+      { ...base, question: 'q5', part: 'main', response: 'x', status: 'pending' as const, marks: null, maxMarks: 2, checked: true },
+      { ...base, question: 'q6', part: 'main', response: null, status: 'unanswered' as const, marks: null, maxMarks: 4, checked: true },
+      { ...base, question: 'q1', part: 'main', response: ['a'], status: 'marked' as const, marks: 0, maxMarks: 2, checked: true },
     ];
     const breakdown = topicBreakdown({ questions: rows.slice(0, 7).map(row => ({ ...row, sources: [] })), answers });
     const cell = breakdown.find(topic => topic.id === topicA)!;

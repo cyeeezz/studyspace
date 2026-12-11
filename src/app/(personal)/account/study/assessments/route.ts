@@ -4,7 +4,7 @@ import { createServerSupabase } from '@/lib/supabase/server';
 import { MaterialsError, requireMaterialSubject } from '@/lib/materials/data';
 import { generateAssessmentSchema, responsesSchema } from '@/lib/assessments/model';
 import {
-  AssessmentError, archiveAssessment, checkQuestion, generateAssessment, listAssessments, readAttempt, saveResponses, startAttempt, submitAttempt,
+  AssessmentError, archiveAssessment, checkQuestion, generateAssessment, listAssessments, markWrittenAnswers, readAttempt, saveResponses, startAttempt, submitAttempt,
   type AssessmentContext,
 } from '@/lib/assessments/server';
 
@@ -13,6 +13,7 @@ export const maxDuration = 120;
 const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
 const id = z.uuid();
 const assessmentInput = z.strictObject({ assessment: z.uuid() });
+const attemptInput = z.strictObject({ attempt: z.uuid() });
 const saveInput = z.strictObject({ attempt: z.uuid(), responses: responsesSchema });
 const checkInput = z.strictObject({ attempt: z.uuid(), question: z.uuid(), responses: responsesSchema });
 
@@ -27,7 +28,7 @@ function parse<T>(schema: z.ZodType<T>, input: unknown) {
   return result.data;
 }
 
-// Reading, starting, resuming and retaking never call the AI service; only action=generate does.
+// Reading, starting, resuming and retaking never call the AI service; only action=generate and action=mark do, on request.
 async function handler(request: Request) {
   try {
     const url = new URL(request.url);
@@ -57,6 +58,7 @@ async function handler(request: Request) {
     else if (action === 'save') { const data = parse(saveInput, input); result = { ok: await saveResponses(context, data.attempt, data.responses) }; }
     else if (action === 'check') { const data = parse(checkInput, input); result = { ok: await checkQuestion(context, data.attempt, data.question, data.responses[data.question] ?? {}) }; }
     else if (action === 'submit') { const data = parse(saveInput, input); result = { summary: await submitAttempt(context, data.attempt, data.responses) }; }
+    else if (action === 'mark') result = await markWrittenAnswers(context, parse(attemptInput, input).attempt);
     else if (action === 'archive') result = { ok: await archiveAssessment(context, parse(assessmentInput, input).assessment) };
     else throw new AssessmentError(400, 'Choose an assessment action.');
     return Response.json(result, { headers });

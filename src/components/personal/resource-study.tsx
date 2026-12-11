@@ -1,12 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, BookOpen, Check, Layers, ListChecks, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowRight, Check, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { State } from '@/components/ui';
 import { FlashcardReview } from '@/components/flashcard-review';
 import { NotesBody, SourceList } from '@/components/notes-view';
 import { QuizPanel } from './assessments';
+import { ActivityButtons, ContinueButton, SessionHeading, SessionOverview, type StudyActivity } from '@/components/study-layout';
+import type { Colour } from '@/lib/demo';
+import type { AssessmentList } from '@/lib/assessments/model';
 import { fromRecall, toRecall } from '@/lib/flashcards';
 import type { Rating } from '@/lib/learning';
 import type { DeckView, ResourceKind, TopicResources } from '@/lib/learning-resources/model';
@@ -15,8 +18,18 @@ type Activity = 'notes' | 'flashcards' | 'quiz';
 const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const dated = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
-export function ResourceStudy({ subject, topic, initial }: { subject: string; topic: string; initial?: Activity }) {
+const names: Record<Activity, StudyActivity> = { notes: 'Notes', flashcards: 'Flashcards', quiz: 'Quiz' };
+const order: Activity[] = ['notes', 'flashcards', 'quiz'];
+type QuizState = { saved: number; open: boolean; done: boolean } | null;
+
+// One topic's notes, flashcards and quizzes in the shared session layout. Guided sessions add progress, a recommended
+// next activity and a summary; completion always comes from the student's saved activity, never from estimates.
+export function ResourceStudy({ subject, topic, initial, guided = false, subjectName, colour }: {
+  subject: string; topic: string; initial?: Activity; guided?: boolean; subjectName: string; colour: Colour;
+}) {
   const [data, setData] = useState<TopicResources | null>(null);
+  const [quiz, setQuiz] = useState<QuizState>(null);
+  const [summary, setSummary] = useState(false);
   const [activity, setActivity] = useState<Activity>(initial ?? 'notes');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
@@ -38,6 +51,16 @@ export function ResourceStudy({ subject, topic, initial }: { subject: string; to
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Learning resources are temporarily unavailable.'); }
   }, [request, topic]);
   useEffect(() => { const handle = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(handle); }, [load]);
+  const loadQuiz = useCallback(async () => {
+    try {
+      const response = await fetch(`/account/study/assessments?subject=${subject}&topic=${topic}&kind=quiz`, { cache: 'no-store' });
+      if (!response.ok) { setQuiz(null); return; }
+      const list = await response.json() as AssessmentList;
+      setQuiz({ saved: list.assessments.length, open: list.assessments.some(item => item.openAttempt), done: list.assessments.some(item => item.lastAttempt) });
+    } catch { setQuiz(null); }
+  }, [subject, topic]);
+  useEffect(() => { const handle = window.setTimeout(() => { void loadQuiz(); }, 0); return () => window.clearTimeout(handle); }, [loadQuiz]);
+  const refreshQuiz = useCallback(() => { void loadQuiz(); }, [loadQuiz]);
 
   async function run(message: string, action: () => Promise<void>) {
     if (busy) return;
@@ -54,12 +77,17 @@ export function ResourceStudy({ subject, topic, initial }: { subject: string; to
   if (!data) return error ? <State kind="error">{error}</State> : <State kind="loading">Loading learning resources…</State>;
   const { notes, deck } = data;
   const deckDone = !!deck && deck.cards.length > 0 && !!deck.session && deck.cards.every(card => deck.session!.ratings[card.id]);
-  const statuses: Record<Activity, string> = {
-    notes: !notes ? 'Not generated' : notes.sessionCompleted ? 'Reviewed' : 'Ready',
-    flashcards: !deck ? 'Not generated' : deck.session ? `${Object.keys(deck.session.ratings).length}/${deck.cards.length} rated` : deck.completedSessions ? 'Reviewed' : `${deck.cards.length} cards`,
-    quiz: 'Practice questions',
+  const complete: Record<Activity, boolean> = {
+    notes: !!notes?.sessionCompleted, flashcards: !!deck && (deck.completedSessions > 0 || deckDone), quiz: !!quiz?.done,
   };
-  const icons = { notes: BookOpen, flashcards: Layers, quiz: ListChecks };
+  const statuses: Record<Activity, string> = {
+    notes: complete.notes ? 'Completed' : notes ? 'Ready' : 'Not generated',
+    flashcards: complete.flashcards ? 'Completed' : !deck ? 'Not generated' : deck.session ? `${Object.keys(deck.session.ratings).length}/${deck.cards.length} rated` : `${deck.cards.length} cards`,
+    quiz: complete.quiz ? 'Completed' : quiz?.open ? 'In progress' : quiz?.saved ? `${quiz.saved} saved` : quiz ? 'Not generated' : 'Practice questions',
+  };
+  const remaining = order.filter(item => !complete[item]);
+  const nextUp = remaining.find(item => item !== activity);
+  const select = (item: Activity) => { setSummary(false); setActivity(item); };
   const allowance = data.allowance && <p className="quiet">{data.allowance.used < data.allowance.limit
     ? `${data.allowance.limit - data.allowance.used} of ${data.allowance.limit} generations available today.`
     : data.allowance.availableAt ? `No generations left for now. Your next generation is available at ${when(data.allowance.availableAt)}.` : 'No generations left for now.'}</p>;
@@ -71,17 +99,15 @@ export function ResourceStudy({ subject, topic, initial }: { subject: string; to
     {allowance}
   </div>;
 
-  return <section className="card stack" aria-labelledby="resource-topic">
-    <header className="stack"><h2 id="resource-topic">{data.topic.title}</h2>{data.topic.summary && <p>{data.topic.summary}</p>}</header>
-    <div className="activity-list" role="group" aria-label="Study resources">{(['notes', 'flashcards', 'quiz'] as Activity[]).map(item => {
-      const Icon = icons[item];
-      return <button key={item} className="activity-button" aria-pressed={activity === item} onClick={() => setActivity(item)}><Icon size={18} />
-        <span><strong>{item === 'notes' ? 'Notes' : item === 'flashcards' ? 'Flashcards' : 'Quiz'}</strong><small>{statuses[item]}</small></span></button>;
-    })}</div>
+  return <section className="card lesson stack" aria-label={data.topic.title}>
+    <SessionHeading colour={colour} subject={subjectName} label={guided ? 'Guided session' : 'Free study'} title={data.topic.title} detail={data.topic.summary || undefined} />
+    {guided && <SessionOverview completed={order.length - remaining.length} total={order.length} recommended={remaining[0] && `${names[remaining[0]]}`}
+      resume={remaining[0] && remaining[0] !== activity && <button className="text-link" onClick={() => select(remaining[0])}>Open {names[remaining[0]].toLowerCase()} <ArrowRight size={15} /></button>} />}
+    <ActivityButtons label={guided ? 'Session activities' : 'Study resources'} items={order.map(item => ({ key: names[item], status: statuses[item], pressed: !summary && activity === item, onSelect: () => select(item) }))} />
     {busy && <State kind="loading">{busy}</State>}
     {error && <State kind="error">{error}</State>}
 
-    {activity === 'notes' && (!notes ? generator('notes') : <NotesPanel key={`${notes.resource}-${notes.version}`} data={data} busy={!!busy}
+    {!summary && activity === 'notes' && (!notes ? generator('notes') : <NotesPanel key={`${notes.resource}-${notes.version}`} data={data} busy={!!busy}
       onSave={body => post('Saving notes…', 'save-notes', { resource: notes.resource, baseVersion: notes.version, body })}
       onRegenerate={() => void generate('notes', true)} onApply={run => post('Replacing notes…', 'apply', { run })} onDiscard={run => post('Keeping current notes…', 'discard', { run })}
       onReviewed={() => run('Saving…', async () => {
@@ -89,15 +115,23 @@ export function ResourceStudy({ subject, topic, initial }: { subject: string; to
         await request('&action=complete', { session });
         await load();
       })}
-      next={<button className="button primary" onClick={() => setActivity('flashcards')}>Continue to flashcards <ArrowRight size={16} /></button>} allowance={allowance} />)}
+      next={!guided && <button className="button primary" onClick={() => select('flashcards')}>Continue to flashcards <ArrowRight size={16} /></button>} allowance={allowance} />)}
 
-    {activity === 'flashcards' && (!deck ? generator('flashcards') : <DeckPanel key={`${deck.resource}-${deck.version}`} subject={subject} deck={deck} done={deckDone} busy={!!busy}
-      request={request} reload={load} setError={setError}
+    {!summary && activity === 'flashcards' && (!deck ? generator('flashcards') : <DeckPanel key={`${deck.resource}-${deck.version}`} subject={subject} deck={deck} done={deckDone} busy={!!busy}
+      request={request} reload={load} setError={setError} onCompleted={() => void load()}
       onRegenerate={() => void generate('flashcards', true)} onApply={run => post('Replacing deck…', 'apply', { run })} onDiscard={run => post('Keeping current deck…', 'discard', { run })}
       onSaveCard={(card, front, back) => post('Saving card…', 'save-card', { resource: deck.resource, card, front, back })}
       onDeleteCard={card => post('Deleting card…', 'delete-card', { card })} allowance={allowance} />)}
 
-    {activity === 'quiz' && <QuizPanel subject={subject} topic={topic} topicTitle={data.topic.title} />}
+    {!summary && activity === 'quiz' && <QuizPanel subject={subject} topic={topic} topicTitle={data.topic.title} onChange={refreshQuiz} />}
+    {guided && !summary && complete[activity] && <div className="row wrap session-footer">{nextUp
+      ? <ContinueButton to={`Continue to ${names[nextUp].toLowerCase()}`} onClick={() => select(nextUp)} />
+      : <ContinueButton to="View session summary" onClick={() => setSummary(true)} />}</div>}
+    {guided && !summary && !complete[activity] && <p className="quiet">Complete this activity to move on, or choose another activity above. Your progress is saved.</p>}
+    {guided && summary && <div className="stack session-summary"><h3>Session summary</h3>
+      <ul className="list-clean">{order.map(item => <li key={item}>{complete[item] ? <Check size={17} /> : null} {names[item]} · {statuses[item]}</li>)}</ul>
+      <State kind={remaining.length ? undefined : 'success'}>{remaining.length ? `${remaining.length} ${remaining.length === 1 ? 'activity is' : 'activities are'} still open in this session.` : 'Session complete. Your completed activities are saved to your study history.'}</State>
+      <div className="row wrap"><Link className="button primary" href={`/account/study?mode=guided&subject=${subject}`}>Choose another session <ArrowRight size={17} /></Link></div></div>}
   </section>;
 }
 
@@ -135,8 +169,8 @@ function NotesPanel({ data, busy, onSave, onRegenerate, onApply, onDiscard, onRe
   </article>;
 }
 
-function DeckPanel({ subject, deck, done, busy, request, reload, setError, onRegenerate, onApply, onDiscard, onSaveCard, onDeleteCard, allowance }: {
-  subject: string; deck: DeckView; done: boolean; busy: boolean; request: <T>(params: string, body?: object) => Promise<T>; reload: () => Promise<void>;
+function DeckPanel({ subject, deck, done, busy, request, reload, setError, onRegenerate, onApply, onDiscard, onSaveCard, onDeleteCard, allowance, onCompleted }: {
+  subject: string; deck: DeckView; done: boolean; busy: boolean; request: <T>(params: string, body?: object) => Promise<T>; reload: () => Promise<void>; onCompleted: () => void;
   setError: (message: string) => void; onRegenerate: () => void; onApply: (run: string) => void; onDiscard: (run: string) => void;
   onSaveCard: (card: string | null, front: string, back: string) => void; onDeleteCard: (card: string) => void; allowance: React.ReactNode;
 }) {
@@ -163,6 +197,7 @@ function DeckPanel({ subject, deck, done, busy, request, reload, setError, onReg
       if (deck.cards.every(item => next[item.id])) {
         const result = await request<{ completed: boolean }>('&action=complete', { session: id });
         setCompleted(result.completed);
+        if (result.completed) onCompleted();
       }
     } catch (cause) {
       setRated(current => { const copy = { ...current }; delete copy[card]; return copy; });

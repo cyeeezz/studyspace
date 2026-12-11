@@ -6,7 +6,7 @@ import { DemoTopicAnalysis } from '@/components/demo-topic-analysis';
 import { MaterialPreview } from '@/components/personal/materials';
 import { useDemo } from '@/components/provider';
 import { Dialog, Progress, Segmented, State } from '@/components/ui';
-import { SubjectCards, SubjectHeader, TopicCards, subjectTabs } from '@/components/subject-view';
+import { SubjectCards, SubjectHeader, SubjectStudyActions, TopicCards, subjectTabs } from '@/components/subject-view';
 import { KnowledgeMap } from '@/components/knowledge-map';
 import { colours, format, fromKey, subjectExams, type Colour, type Subject } from '@/lib/demo';
 import { learningResource } from '@/lib/resources';
@@ -48,7 +48,8 @@ export default function Subjects() {
     {tab === 'Knowledge Map' && <KnowledgeMap key={subject.id} subject={subject} />}
     {tab === 'Materials' && <><p>Sample materials and local file selections. The demo saves only the filename and does not read or upload files.</p><ul className="list-clean files">{state.materials.filter(file => file.subject === subject.id).map(file => <li key={file.id}><FileText size={18} /><span>{file.name}</span><small>{file.sample ? 'Sample' : 'Demo selection'}</small>{file.sample && sampleText[file.id] && <button className="button" onClick={() => setSample(file)}>View sample</button>}</li>)}</ul>{!state.materials.some(file => file.subject === subject.id) && <State>No materials selected.</State>}
     <label className="upload"><Upload size={18} /> Select a PDF or text file<input type="file" aria-label="Select a PDF or text file" accept=".pdf,.txt" onChange={event => { const file = event.target.files?.[0]; if (!file) return; if (!/\.(pdf|txt)$/i.test(file.name)) { setNotice('Choose a PDF or text file.'); return; } update(data => ({ ...data, materials: [...data.materials, { id: crypto.randomUUID(), subject: subject.id, name: file.name }] })); setNotice('Demo selection saved.'); event.target.value = ''; }} /></label>{notice && <State kind={notice.startsWith('Choose') ? 'error' : 'success'}>{notice}</State>}<DemoTopicAnalysis key={subject.id} subject={subject} /></>}
-    {tab === 'Study' && <><p>Open free study with this subject selected.</p><Link className="button primary" href={`/study?subject=${subject.id}`}>Open subject study <ArrowRight size={17} /></Link>{topics.some(topic => learningResource(subject.id, topic.id)) && <Link className="text-link" href={`/study?diagnostic=1&subject=${subject.id}`}>Try a sample diagnostic</Link>}</>}
+    {tab === 'Study' && <SubjectStudyActions studyHref={`/study?subject=${subject.id}`} diagnosticLabel="Try a sample diagnostic"
+      diagnosticHref={topics.some(topic => learningResource(subject.id, topic.id)) ? `/study?diagnostic=1&subject=${subject.id}` : undefined} />}
     </section>}
     {sample && <Dialog title={sample.name} onClose={() => setSample(undefined)}><div className="stack">
       <small>Sample source text</small><MaterialPreview title={sample.name} parts={[{ label: 'Sample section', content: sampleText[sample.id] }]} />

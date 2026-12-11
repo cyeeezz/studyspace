@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { SubjectCards, SubjectTabLinks, TopicCards, subjectTabs, tabKeys } from '../src/components/subject-view';
+import { SubjectCards, SubjectStudyActions, SubjectTabLinks, TopicCards, subjectTabs, tabKeys } from '../src/components/subject-view';
+import { SessionHeading, StudyHead, StudyModeLinks, studyModes } from '../src/components/study-layout';
 
 describe('shared Subject page presentation', () => {
   it('uses the demo tab order with Topics first, as links for the personal workspace', () => {
@@ -31,5 +32,25 @@ describe('shared Subject page presentation', () => {
     expect(html).toContain('<h3>Gene Expression</h3>');
     expect(html).toContain('activity=notes');
     expect(renderToStaticMarkup(createElement(TopicCards, { colour: 'mint', empty: 'No topics yet.', topics: [] }))).toContain('No topics yet.');
+  });
+});
+
+describe('shared Study page presentation', () => {
+  it('gives the personal workspace the demo heading, Guided and Free study switch and session heading', () => {
+    expect(studyModes).toEqual(['Guided study', 'Free study']);
+    const head = renderToStaticMarkup(createElement(StudyHead, { switcher: createElement(StudyModeLinks, { value: 'Free study', hrefFor: mode => `/account/study?mode=${mode}` }) }));
+    expect(head).toContain('<h1>Study</h1>');
+    expect(head).toContain('Work through a session or practise a topic independently.');
+    expect(head).toContain('href="/account/study?mode=guided">Guided study');
+    expect(head).toContain('aria-current="page" href="/account/study?mode=free">Free study');
+    const heading = renderToStaticMarkup(createElement(SessionHeading, { colour: 'mint', subject: 'Biology', label: 'Guided session', title: 'Cell Structure' }));
+    expect(heading).toContain('session-heading tone-mint');
+    expect(heading).toContain('Biology · Guided session');
+  });
+
+  it('uses the same Study tab wording on demo and personal Subject pages', () => {
+    const demo = renderToStaticMarkup(createElement(SubjectStudyActions, { studyHref: '/study?subject=biology', diagnosticHref: '/study?diagnostic=1', diagnosticLabel: 'Try a sample diagnostic' }));
+    const personal = renderToStaticMarkup(createElement(SubjectStudyActions, { studyHref: '/account/study?mode=free&subject=s', diagnosticHref: '/account/study?subject=s&diagnostic=1', diagnosticLabel: 'Take a diagnostic' }));
+    for (const html of [demo, personal]) { expect(html).toContain('Open free study with this subject selected.'); expect(html).toContain('Open subject study'); }
   });
 });

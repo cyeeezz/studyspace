@@ -52,8 +52,47 @@ export function QuestionFields({ question, attempt, disabled, onChange }: { ques
 
 // marks: server-recorded results by part ID (personal assessments). Without onAssess, written answers are shown as
 // awaiting marking with read-only guidance instead of self-assessment.
+export type PartMarks = {
+  status: string; marks: number | null; markedBy?: 'rule' | 'ai' | null; reviewRequired?: boolean; markingFailure?: string | null;
+  criteria?: { id: string; awarded: number; max: number; evidence?: string }[] | null; feedback?: WrittenFeedbackData | null;
+};
+type WrittenFeedbackData = { explanation: string; correct: string[]; missing: string[]; misconceptions: string[]; improvement: string };
+const plural = (count: number) => `${count} ${count === 1 ? 'mark' : 'marks'}`;
+
+// Shared written-answer marking panel: personal AI-assisted or rule marks, and the demo's simulated marking.
+export function WrittenFeedback({ question, awarded, criteria, feedback, source, reviewRequired }: {
+  question: WrittenQuestion; awarded: number; criteria: { id: string; awarded: number; max: number; evidence?: string }[]; feedback: WrittenFeedbackData;
+  source: 'ai' | 'rule' | 'simulated'; reviewRequired?: boolean;
+}) {
+  const label = source === 'ai' ? 'AI-assisted marking' : source === 'rule' ? 'Marked automatically' : 'Simulated marking · demo only, no AI used';
+  return <div className="stack written-feedback">
+    <strong>{awarded}/{plural(maxMarks(question))} · {label}</strong>
+    {reviewRequired && <small className="quiet">Flagged for review: the marker was unsure about this answer, so treat the mark with caution.</small>}
+    {feedback.explanation && <p>{feedback.explanation}</p>}
+    {feedback.correct.length > 0 && <div><h4>What you did well</h4><ul>{feedback.correct.map((point, index) => <li key={index}>{point}</li>)}</ul></div>}
+    {feedback.missing.length > 0 && <div><h4>Missing or incorrect</h4><ul>{feedback.missing.map((point, index) => <li key={index}>{point}</li>)}</ul></div>}
+    {feedback.misconceptions.length > 0 && <div><h4>Misconceptions</h4><ul>{feedback.misconceptions.map((point, index) => <li key={index}>{point}</li>)}</ul></div>}
+    {feedback.improvement && <div><h4>How to improve</h4><p>{feedback.improvement}</p></div>}
+    <details className="personal-edit"><summary>Marking criteria</summary><ul>{question.rubric.map(point => {
+      const result = criteria.find(item => item.id === point.id);
+      return <li key={point.id}>{point.label} · {result ? `${result.awarded}/${point.marks}` : `–/${point.marks}`}{result?.evidence ? <><br /><small className="quiet">“{result.evidence}”</small></> : null}</li>;
+    })}</ul><small className="quiet">Criteria are generated from your learning materials and are not an official mark scheme.</small></details>
+  </div>;
+}
+
+function simulated(question: WrittenQuestion, points: string[]) {
+  const met = question.rubric.filter(point => points.includes(point.id));
+  const missed = question.rubric.filter(point => !points.includes(point.id));
+  return {
+    criteria: question.rubric.map(point => ({ id: point.id, awarded: points.includes(point.id) ? point.marks : 0, max: point.marks })),
+    awarded: met.reduce((sum, point) => sum + point.marks, 0),
+    feedback: { explanation: 'This sample shows how written marking feedback is presented, using the criteria you selected. In your own workspace, written answers are marked against these criteria.',
+      correct: met.map(point => point.label), missing: missed.map(point => point.label), misconceptions: [], improvement: missed.length ? `Next time, cover: ${missed[0].label.toLowerCase()}.` : '' },
+  };
+}
+
 export function QuestionFeedback({ question, attempt, onAssess, marks }: {
-  question: QuizQuestion; attempt: AssessmentFields; onAssess?: (id: string, points: string[]) => void; marks?: Record<string, { status: string; marks: number | null }>;
+  question: QuizQuestion; attempt: AssessmentFields; onAssess?: (id: string, points: string[]) => void; marks?: Record<string, PartMarks>;
 }) {
   return <div className="stack">
     {parts(question).map((part, index) => {
@@ -65,10 +104,17 @@ export function QuestionFeedback({ question, attempt, onAssess, marks }: {
         <p className="quiz-response">Your answer · {answerLabel(part, response)}</p>
         {isWritten(part) ? <>
           <div><h4>Model answer</h4><p>{part.model}</p></div>
-          {!onAssess ? <div className="stack"><strong>{attempted ? `Awaiting marking · ${maxMarks(part)} ${maxMarks(part) === 1 ? 'mark' : 'marks'} not yet counted` : 'Unanswered.'}</strong>
-            <div><h4>Marking guidance</h4><ul>{part.rubric.map(point => <li key={point.id}>{point.label} · {point.marks} {point.marks === 1 ? 'mark' : 'marks'}</li>)}</ul></div></div>
+          {!onAssess ? (() => {
+            const result = marks?.[part.id];
+            if (result?.status === 'marked' && result.criteria && result.feedback) return <WrittenFeedback question={part} awarded={result.marks ?? 0} criteria={result.criteria} feedback={result.feedback}
+              source={result.markedBy === 'ai' ? 'ai' : 'rule'} reviewRequired={result.reviewRequired} />;
+            return <div className="stack"><strong>{attempted ? `Awaiting marking · ${plural(maxMarks(part))} not yet counted` : 'Unanswered.'}</strong>
+              {attempted && result?.markingFailure && <small className="quiet">The last marking attempt did not complete for this answer. It is saved and can be marked again.</small>}
+              <div><h4>Marking guidance</h4><ul>{part.rubric.map(point => <li key={point.id}>{point.label} · {plural(point.marks)}</li>)}</ul></div></div>;
+          })()
           : attempted ? <fieldset className="stack"><legend>Self-assessment · {attempt.selfAssessment?.[part.id] ? 'Mark recorded' : 'Pending assessment'}</legend>
             <Rubric key={part.id} question={part} saved={attempt.selfAssessment?.[part.id]} onAssess={points => onAssess(part.id, points)} />
+            {attempt.selfAssessment?.[part.id] && (() => { const sample = simulated(part, attempt.selfAssessment![part.id]); return <WrittenFeedback question={part} awarded={sample.awarded} criteria={sample.criteria} feedback={sample.feedback} source="simulated" />; })()}
           </fieldset> : <small>Unanswered · no self-assessment available.</small>}
         </> : <>
           <strong>{attempted ? awarded === maxMarks(part) ? 'Correct.' : 'Incorrect.' : 'Unanswered.'} {awarded}/{maxMarks(part)} marks</strong>

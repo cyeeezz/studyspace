@@ -14,8 +14,8 @@ type Request = <T>(params: string, body?: object) => Promise<T>;
 
 // Runs one saved attempt: practice quizzes check each question as they go; diagnostics reveal nothing until submitted.
 // Answers are saved to the server, so leaving and returning resumes where the student stopped.
-export function AssessmentRunner({ subject, attemptId, request, onExit, onRetake }: {
-  subject: string; attemptId: string; request: Request; onExit: () => void; onRetake: (assessment: string) => void;
+export function AssessmentRunner({ subject, attemptId, request, onExit, onRetake, onChange }: {
+  subject: string; attemptId: string; request: Request; onExit: () => void; onRetake: (assessment: string) => void; onChange?: () => void;
 }) {
   const [view, setView] = useState<AttemptView | null>(null);
   const [responses, setResponses] = useState<Responses>({});
@@ -24,6 +24,7 @@ export function AssessmentRunner({ subject, attemptId, request, onExit, onRetake
   const [busy, setBusy] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [incorrectOnly, setIncorrectOnly] = useState(false);
+  const [notice, setNotice] = useState('');
   const dirty = useRef<Set<string>>(new Set());
 
   const load = useCallback(async (position?: 'resume') => {
@@ -87,15 +88,25 @@ export function AssessmentRunner({ subject, attemptId, request, onExit, onRetake
     await request('&action=check', { attempt: attemptId, question: question.id, responses: { [question.id]: responses[question.id] ?? {} } });
     await load();
   });
+  const mark = () => act('Marking your written answers… this can take up to a minute.', async () => {
+    setNotice('');
+    try {
+      const result = await request<{ status: 'complete' | 'partial'; message?: string }>('&action=mark', { attempt: attemptId });
+      if (result.message) setNotice(result.message);
+    } finally { await load(); }
+  });
   const submit = () => act('Submitting…', async () => {
     setConfirming(false);
     dirty.current.clear();
     await request('&action=submit', { attempt: attemptId, responses });
     await load();
+    onChange?.();
   });
 
   if (submitted) {
-    const summary = view.attempt.summary ?? { earned: 0, assessed: 0, pending: 0, unanswered: 0, available: 0 };
+    const summary = view.attempt.summary ?? { earned: 0, assessed: 0, pending: 0, unanswered: 0, available: 0, aiAssessed: 0, review: 0 };
+    const waiting = view.answers.filter(answer => answer.status === 'pending');
+    const failed = waiting.some(answer => answer.markingFailure);
     const breakdown = topicBreakdown(view);
     const incorrect = (item: QuizQuestion) => parts(item).some(part => marks[part.id]?.status === 'marked' && (marks[part.id].marks ?? 0) < maxMarks(part));
     const study = (topic: string, activity: string) => `/account/study?subject=${subject}&topic=${topic}&activity=${activity}`;
@@ -103,38 +114,50 @@ export function AssessmentRunner({ subject, attemptId, request, onExit, onRetake
       <div className="row spread wrap"><h3>{view.assessment.kind === 'quiz' ? 'Quiz results' : 'Diagnostic results'}</h3><button className="button small" onClick={onExit}><ChevronLeft size={16} /> Back</button></div>
       <div className="quiz-result-metrics">
         <div><small>Available marks</small><strong>{summary.available}</strong></div>
-        <div><small>Automatically marked</small><strong>{summary.earned}/{summary.assessed}</strong></div>
+        <div><small>Marked</small><strong>{summary.earned}/{summary.assessed}</strong></div>
         <div><small>Awaiting marking</small><strong>{summary.pending}</strong></div>
         <div><small>Unanswered</small><strong>{summary.unanswered}</strong></div>
       </div>
       <State kind={summary.assessed ? 'success' : undefined}>{summary.assessed
-        ? `Provisional result · ${summary.earned} of ${summary.assessed} automatically marked marks (${Math.round(summary.earned / summary.assessed * 100)}%).`
-        : 'No answers could be marked automatically, so there is no provisional result yet.'}
-        {summary.pending ? ` ${summary.pending} written ${summary.pending === 1 ? 'mark is' : 'marks are'} awaiting marking and not counted.` : ''}</State>
+        ? `${summary.pending ? 'Provisional result' : 'Result'} · ${summary.earned} of ${summary.assessed} marked marks (${Math.round(summary.earned / summary.assessed * 100)}%).`
+        : 'No answers have been marked yet, so there is no result.'}
+        {summary.pending ? ` ${summary.pending} written ${summary.pending === 1 ? 'mark is' : 'marks are'} awaiting marking and not counted.` : ''}
+        {summary.aiAssessed ? ` ${summary.aiAssessed} of the marked marks used AI-assisted marking.` : ''}</State>
+      {waiting.length > 0 && <div className="reading stack">
+        <strong>{waiting.length} written {waiting.length === 1 ? 'answer is' : 'answers are'} awaiting marking</strong>
+        <p>Mark them against their criteria to complete your result. Your answers, the questions, the criteria and the linked passages are sent to an external AI service. Marks are a guide, not an official mark scheme.</p>
+        {failed && <small className="quiet">The last marking attempt did not finish for some answers. Your answers and any marks so far are saved.</small>}
+        <div className="row wrap"><button className="button primary" disabled={!!busy} onClick={() => void mark()}>{failed ? 'Retry marking' : 'Mark written answers'}</button></div>
+      </div>}
+      {busy && <State kind="loading">{busy}</State>}
+      {error && <State kind="error">{error}</State>}
+      {notice && <State>{notice}</State>}
+      {summary.review > 0 && <p className="quiet">{summary.review} marked {summary.review === 1 ? 'answer was' : 'answers were'} flagged for review because the marker was unsure.</p>}
       <p className="quiet">This is the result of one attempt, not your long-term mastery.</p>
       <div className="row wrap"><button className="button" aria-pressed={incorrectOnly} onClick={() => setIncorrectOnly(!incorrectOnly)}>{incorrectOnly ? 'Show all answers' : 'Review incorrect answers'}</button>
         <button className="button" onClick={() => onRetake(view.assessment.id)}><RotateCcw size={16} /> {view.assessment.kind === 'quiz' ? 'Retake quiz' : 'Retake diagnostic'}</button></div>
       {!incorrectOnly && <section className="quiz-topic-results stack"><h4>{view.assessment.kind === 'quiz' ? 'Topic performance' : 'Revision priorities'}</h4>
         {breakdown.map(topic => <div className="reading" key={topic.id ?? topic.title}><strong>{topic.title} · {topic.label}</strong>
-          <p>{topic.assessed ? `${topic.earned}/${topic.assessed} automatically marked` : 'No automatically marked evidence'}{topic.pending ? ` · ${topic.pending} awaiting marking` : ''}{topic.unanswered ? ` · ${topic.unanswered} unanswered` : ''}</p>
+          <p>{topic.assessed ? `${topic.earned}/${topic.assessed} marked` : 'No marked evidence yet'}{topic.pending ? ` · ${topic.pending} awaiting marking` : ''}{topic.unanswered ? ` · ${topic.unanswered} unanswered` : ''}</p>
           {topic.id && topic.label !== 'Secure in this attempt' && <div className="row wrap">
             <Link className="text-link" href={study(topic.id, 'notes')}>{view.topics.find(item => item.id === topic.id)?.hasNotes ? 'Open notes' : 'Create notes'}</Link>
             <Link className="text-link" href={study(topic.id, 'flashcards')}>{view.topics.find(item => item.id === topic.id)?.hasCards ? 'Flashcards' : 'Create flashcards'}</Link></div>}
         </div>)}
-        {view.assessment.kind === 'diagnostic' && <p className="quiet">Topics without automatically marked evidence are not ranked. Your mastery history and study plan are unchanged.</p>}
+        {view.assessment.kind === 'diagnostic' && <p className="quiet">Topics without marked evidence are not ranked. Your mastery history and study plan are unchanged.</p>}
       </section>}
       {quiz.filter(item => !incorrectOnly || incorrect(item)).map((item, position) => {
         const row = view.questions.find(entry => entry.id === item.id)!;
         const earned = parts(item).reduce((sum, part) => sum + (marks[part.id]?.status === 'marked' ? marks[part.id].marks ?? 0 : 0), 0);
         const assessed = parts(item).reduce((sum, part) => sum + (marks[part.id]?.status === 'marked' ? maxMarks(part) : 0), 0);
-        const waiting = parts(item).some(part => marks[part.id]?.status === 'pending');
+        const waitingPart = parts(item).some(part => marks[part.id]?.status === 'pending');
+        const byAi = parts(item).some(part => marks[part.id]?.markedBy === 'ai');
         return <details className="quiz-answer-review" key={`${item.id}:${incorrectOnly}`} open={incorrectOnly || undefined}>
-          <summary><span>{position + 1}. {item.prompt}</span><small>{questionTypes[item.type]} · {row.topic_title} · {assessed ? `${earned}/${assessed} marked` : waiting ? 'Awaiting marking' : 'Unanswered'}{waiting && assessed ? ' · part awaiting marking' : ''}</small></summary>
+          <summary><span>{position + 1}. {item.prompt}</span><small>{questionTypes[item.type]} · {row.topic_title} · {assessed ? `${earned}/${assessed} marked` : waitingPart ? 'Awaiting marking' : 'Unanswered'}{waitingPart && assessed ? ' · part awaiting marking' : ''}{byAi ? ' · AI-assisted' : ''}</small></summary>
           <QuestionFeedback question={item} attempt={fields} marks={marks} />
           {row.sources.length > 0 && <SourceList sources={row.sources} />}
         </details>;
       })}
-      {incorrectOnly && !quiz.some(incorrect) && <p>No incorrect automatically marked answers.</p>}
+      {incorrectOnly && !quiz.some(incorrect) && <p>No incorrect marked answers.</p>}
     </div>;
   }
 
