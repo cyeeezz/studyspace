@@ -68,7 +68,7 @@ The disposable PostgreSQL rehearsal used two synthetic authenticated users and a
 
 The source review found no raw document logging in the Materials route, data layer or parser worker. The worker's output streams are discarded. The server-only data layer uses the signed-in user's Supabase client, and Materials responses opt out of shared caching. Hosted provider logs were outside this review.
 
-Hosted RLS and bucket configuration confirmation, two-account read/download/delete denial, anonymous denial, and successful deletion and cleanup of a synthetic file remain outstanding. The [hosted checklist](MATERIALS.md#remaining-hosted-security-checks) uses separate ordinary sessions and test-only records. The GitHub backup is gated on those results.
+The hosted 3B checks passed on 11 December 2026. See [hosted checks](#hosted-checks-on-11-december-2026).
 
 ## Milestone 3C · Topic analysis
 
@@ -90,4 +90,17 @@ Run against the hosted project from Windows localhost. "Automated" means read-on
 
 These application-route probes exercise the hosted boundary, including RLS on the ordinary-role client; direct Storage API write denial remains covered by the disposable policy rehearsal.
 
-**Still outstanding (MATERIALS.md checklist):** step 1, the read-only RLS, policy and bucket inventory; step 3, the signed-out bare Storage URL check; step 4, cross-account deletion denial on a synthetic file; step 5, owner deletion with Storage object and table cleanup. Milestone 3 closes when these pass. The owner approved pushing the 3C/3D checkpoint to `handover/milestone-3c` before these checks.
+The remaining [hosted checklist](MATERIALS.md#remaining-hosted-security-checks) items then passed with a synthetic 226-byte TXT file uploaded by Account A to a test subject. No real learning material was used, and project and account identifiers are omitted here.
+
+| Check | Method | Result |
+|---|---|---|
+| RLS enabled on `documents`, `document_chunks`, `topic_analysis_runs`, `topic_material_sources`, `topic_analysis_allowances` | Manual, read-only SQL inventory | Pass: all `true` |
+| `study-materials` bucket private, 3 MiB limit, PDF/TXT only | Manual, read-only SQL inventory | Pass: `public = false`, `3145728`, `application/pdf`, `text/plain` |
+| Storage policies on `storage.objects` | Manual, read-only SQL inventory | Pass: only `materials_insert`, `materials_select`, `materials_delete`, each for `authenticated` |
+| Signed-out bare Storage URLs for A's object | Manual, private browser window | Pass: public endpoint HTTP 404 `Bucket not found`; authenticated endpoint HTTP 400 missing authorisation; no bytes |
+| B's ordinary role (`authenticated` with B's JWT claims) reads A's object, document and chunks, marks the document for deletion and calls `remove_material_record` | Manual SQL run by the owner, rolled back | Pass: 0, 0, 0 rows, 0 rows updated, `false` |
+| Positive control with A's claims in the same probe | Manual SQL run by the owner, rolled back | Pass: object 1, document 1, chunks 1, update allowed, removal refused while the object exists |
+| B deletes A's file through the application, under A's subject and under B's own subject | Automated (Claude Code, signed in as B) | Pass: HTTP 404 both; A then downloaded all 226 bytes unchanged |
+| A deletes the file through the application | Manual delete, then read-only SQL and automated download | Pass: 0 document rows, 0 chunk rows, 0 Storage objects; old download link HTTP 404 |
+
+Milestone 3 hosted security verification is complete. No security issue was found.

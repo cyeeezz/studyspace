@@ -33,7 +33,7 @@ Milestones 1, 2 and 3A were verified previously. Milestone 3B real uploads and e
 
 The temporary hosted subject **3C Water Cycle Trial** and its synthetic document, saved run, two confirmed topics and one edge remain for review.
 
-On 11 December 2026 the owner manually accepted **Milestones 3C and 3D** after reviewing live Biology analyses, the academic topic organisation and the knowledge map on Windows localhost. Two section-based page ranges of the Biology sample produced seven source-grounded topics with author-stated objectives, prerequisites stated by the notes and related links where the notes call a link non-essential. The owner confirmed them and added two cross-part prerequisites by hand. See [analysis evaluation](ANALYSIS_EVALUATION.md). **Milestone 3 is not yet closed:** the remaining 3B hosted checks are listed in [security verification](SECURITY_VERIFICATION.md#hosted-checks-on-11-december-2026).
+On 11 December 2026 the owner manually accepted **Milestones 3C and 3D** after reviewing live Biology analyses, the academic topic organisation and the knowledge map on Windows localhost. Two section-based page ranges of the Biology sample produced seven source-grounded topics with author-stated objectives, prerequisites stated by the notes and related links where the notes call a link non-essential. The owner confirmed them and added two cross-part prerequisites by hand. See [analysis evaluation](ANALYSIS_EVALUATION.md). The remaining 3B hosted checks then passed with a synthetic file, so **Milestone 3 is complete**. See [security verification](SECURITY_VERIFICATION.md#hosted-checks-on-11-december-2026).
 
 ## Database, extraction and security
 
@@ -81,11 +81,11 @@ Keep the literal `localhost` host consistent. In Supabase **Authentication → U
 
 Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. For browser tests use `npx playwright install chromium` then `npm run test:e2e`. For full authenticated fixtures use the isolated [database and browser instructions](../supabase/tests/README.md), with synthetic credentials, mocked Auth, Storage and inference, and disposable PostgreSQL/PostgREST. Do not use hosted credentials for that suite. The explicit `npm run ai:smoke` can spend credits and requires separate approval.
 
-**Next task for Claude Code.** With the owner, complete the remaining 3B hosted checks in [security verification](SECURITY_VERIFICATION.md#hosted-checks-on-11-december-2026): the read-only RLS and bucket inventory, the signed-out bare Storage URL, cross-account deletion denial on a synthetic file, and owner deletion with Storage and table cleanup. Record the results, request Milestone 3 sign-off, and do not start Milestone 4 until the owner approves it.
+**Next task for Claude Code.** Milestone 4A (study and learning evidence) is ready to start, but begin it only after the owner approves it. Keep inference mocked in automated tests and obtain approval for any live request.
 
 | Stage | Remaining roadmap |
 | --- | --- |
-| 3 closeout | 3C/3D accepted. Remaining: hosted RLS/bucket inventory, bare Storage URL denial, cross-account delete denial, storage cleanup |
+| 3 · Complete | Materials, source-grounded topic analysis, academic organisation and hosted security checks accepted on 11 December 2026 |
 | 4 · Study and learning evidence | Editable source-grounded notes, flashcards and versioned assessments, server-held answer keys, optional personal diagnostic, persisted attempts, mastery and XP evidence |
 | 5 · Adaptive calendar and Home | Deterministic plan preview/apply, daily and weekly limits, multiple deadlines, guided tasks, manual locks, adaptive replanning and explainable priorities |
 | 6 · Profile and release hardening | Persisted personal progress and heatmaps, streaks, mastery trends, accessibility, resilience and release verification |

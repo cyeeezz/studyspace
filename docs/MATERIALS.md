@@ -53,10 +53,12 @@ The existing personal workspace migration must already be applied. Use the inten
 
 5. Verify the deployed project using the ordinary-account checks below. The SQL Editor uses elevated privileges for the inventory.
 
-RLS covers document metadata and chunks. Composite foreign keys bind owners, subjects and documents. Storage allows only an authenticated user's registered path, with no update policy and deletion restricted to paths marked for removal. Downloads are authorised on the server and returned as private attachments. Hosted cross-account and anonymous access, deletion and Storage cleanup still need verification.
+RLS covers document metadata and chunks. Composite foreign keys bind owners, subjects and documents. Storage allows only an authenticated user's registered path, with no update policy and deletion restricted to paths marked for removal. Downloads are authorised on the server and returned as private attachments. Hosted cross-account and anonymous denial, deletion and Storage cleanup passed on 11 December 2026.
 
 
 ## Remaining hosted security checks
+
+All of these checks passed on 11 December 2026. Results are recorded in [security verification](SECURITY_VERIFICATION.md#hosted-checks-on-11-december-2026). Keep this procedure for any new hosted project.
 
 Use two dedicated test accounts, A and B, in separate browser profiles. Use only freshly created test subjects and files. Keep credentials, identifiers and file contents out of shared results.
 
