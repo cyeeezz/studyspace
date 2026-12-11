@@ -1,3 +1,4 @@
+import { completionReward } from '@/lib/gamification/server';
 import { z } from 'zod';
 import { permitsMaterialMutation } from '@/lib/materials/mutation-origin';
 import { createServerSupabase } from '@/lib/supabase/server';
@@ -56,7 +57,11 @@ async function handler(request: Request) {
     else if (action === 'delete-card') result = { ok: await archiveCard(context, parse(cardInput, input).card) };
     else if (action === 'start') result = { session: await startSession(context, parse(resourceInput, input).resource) };
     else if (action === 'review') { const data = parse(reviewSchema, input); result = { ok: await recordReview(context, data.session, data.card, data.rating, data.request) }; }
-    else if (action === 'complete') result = { completed: await completeSession(context, parse(sessionInput, input).session) };
+    else if (action === 'complete') {
+      const { session } = parse(sessionInput, input);
+      const completed = await completeSession(context, session);
+      result = { completed, reward: completed ? await completionReward(client, user.id, session) : null };
+    }
     else throw new ResourceError(400, 'Choose a resource action.');
     return Response.json(result, { headers });
   } catch (error) {

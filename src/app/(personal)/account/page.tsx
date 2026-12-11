@@ -44,7 +44,7 @@ export default async function PersonalHome({ searchParams }: { searchParams: Pro
           {(task.status === 'planned') && <SkipSession id={task.id} />}</div>} />
       {data.profile.onboarding_step < 8 && <Link className="button primary" href="/account/onboarding">Personal setup</Link>}
     </div><aside className="stack">
-      <DailyProgress tasks={tasks.filter(task => task.status !== 'skipped')} day={today} capacity={capacity} />
+      <DailyProgress tasks={tasks.filter(task => task.status !== 'skipped')} day={today} capacity={capacity} skipped={tasks.filter(task => task.date === today && task.status === 'skipped').length} />
       <MiniCalendar today={today} subjects={data.subjects} tasks={tasks} exams={data.exams.map(exam => ({ subject: exam.subject_id, date: exam.exam_date }))} />
       <UpcomingExams calendarHref="/account/calendar" exams={exams} />
     </aside></div>

@@ -8,6 +8,8 @@ import { partKey, toQuizQuestion, topicBreakdown, type AttemptView } from '@/lib
 import { QuestionFeedback, QuestionFields } from '@/components/quiz-question';
 import { SourceList } from '@/components/notes-view';
 import { Dialog, Progress, State } from '@/components/ui';
+import { RewardNote } from '@/components/progress-summary';
+import type { Reward } from '@/lib/gamification/rules';
 
 type Responses = Record<string, Record<string, Response>>;
 type Request = <T>(params: string, body?: object) => Promise<T>;
@@ -25,6 +27,7 @@ export function AssessmentRunner({ subject, attemptId, request, onExit, onRetake
   const [confirming, setConfirming] = useState(false);
   const [incorrectOnly, setIncorrectOnly] = useState(false);
   const [notice, setNotice] = useState('');
+  const [reward, setReward] = useState<Reward | null>(null);
   const dirty = useRef<Set<string>>(new Set());
 
   const load = useCallback(async (position?: 'resume') => {
@@ -98,7 +101,8 @@ export function AssessmentRunner({ subject, attemptId, request, onExit, onRetake
   const submit = () => act('Submitting…', async () => {
     setConfirming(false);
     dirty.current.clear();
-    await request('&action=submit', { attempt: attemptId, responses });
+    const result = await request<{ reward?: Reward | null }>('&action=submit', { attempt: attemptId, responses });
+    setReward(result.reward ?? null);
     await load();
     onChange?.();
   });
@@ -112,6 +116,7 @@ export function AssessmentRunner({ subject, attemptId, request, onExit, onRetake
     const study = (topic: string, activity: string) => `/account/study?subject=${subject}&topic=${topic}&activity=${activity}`;
     return <div className="stack activity-content">
       <div className="row spread wrap"><h3>{view.assessment.kind === 'quiz' ? 'Quiz results' : 'Diagnostic results'}</h3><button className="button small" onClick={onExit}><ChevronLeft size={16} /> Back</button></div>
+      <RewardNote reward={reward} />
       <div className="quiz-result-metrics">
         <div><small>Available marks</small><strong>{summary.available}</strong></div>
         <div><small>Marked</small><strong>{summary.earned}/{summary.assessed}</strong></div>

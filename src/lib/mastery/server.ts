@@ -1,10 +1,12 @@
 import 'server-only';
+import { masteryTrend, type TrendPoint } from './trend';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { emptyEngagement, masteryParams, parentSummary, subjectSummary, topicMastery, type Engagement, type Evidence, type ParentSummary, type SubjectSummary, type TopicMastery } from './engine';
 
 export type TopicMasteryView = TopicMastery & { title: string; subjectId: string; parentId: string | null; parent: ParentSummary | null };
-export type MasteryOverview = { version: string; computedAt: string; subjects: Record<string, SubjectSummary>; topics: Record<string, TopicMasteryView> };
+export type MasteryOverview = { version: string; computedAt: string; subjects: Record<string, SubjectSummary>; topics: Record<string, TopicMasteryView>;
+  trend: TrendPoint[]; evidence: { answers: number; assessments: number } };
 
 // Planner contract for Milestone 5B: one entry per topic, separating unassessed topics from weak ones.
 export type PlannerTopic = {
@@ -77,7 +79,8 @@ export async function readMastery(client: SupabaseClient, owner: string, now = n
   for (const topic of topics.data) views[topic.id].parent = parentSummary(topics.data.filter(child => child.parent_id === topic.id).map(child => views[child.id]));
   const subjects: Record<string, SubjectSummary> = {};
   for (const subject of new Set(topics.data.map(topic => topic.subject_id))) subjects[subject] = subjectSummary(Object.values(views).filter(view => view.subjectId === subject));
-  return { version: masteryParams.version, computedAt: now.toISOString(), subjects, topics: views };
+  return { version: masteryParams.version, computedAt: now.toISOString(), subjects, topics: views, trend: masteryTrend(topics.data, evidence, now),
+    evidence: { answers: evidence.length, assessments: new Set(evidence.map(item => item.assessmentId)).size } };
 }
 
 export async function plannerTopics(client: SupabaseClient, owner: string, now = new Date()): Promise<PlannerTopic[]> {

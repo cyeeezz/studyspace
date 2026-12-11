@@ -4,9 +4,10 @@ import { learningEvents, type ActivityEvent, type AttemptRow, type ReviewRow, ty
 
 export type LearningActivity = { events: ActivityEvent[]; cardReviews: number; assessments: number };
 
-// Read-only and owner-scoped. Covers the heatmap's longest range (a year) plus a margin for time zones.
-export async function readLearningActivity(client: SupabaseClient, owner: string, now = new Date()): Promise<LearningActivity | null> {
-  const since = new Date(now.getTime() - 380 * 86_400_000).toISOString();
+// Read-only and owner-scoped. Covers the heatmap's longest range (a year) plus a margin for time zones, or the whole
+// history with `allTime` (XP and streaks are lifetime totals).
+export async function readLearningActivity(client: SupabaseClient, owner: string, now = new Date(), allTime = false): Promise<LearningActivity | null> {
+  const since = new Date(allTime ? 0 : now.getTime() - 380 * 86_400_000).toISOString();
   const [sessions, reviews, attempts, reviewCount, attemptCount] = await Promise.all([
     client.from('resource_sessions').select('id,subject_id,topic_id,kind,completed_at').eq('owner_id', owner).gte('started_at', since).returns<SessionRow[]>(),
     client.from('card_reviews').select('session_id,reviewed_at').eq('owner_id', owner).gte('reviewed_at', since).returns<ReviewRow[]>(),

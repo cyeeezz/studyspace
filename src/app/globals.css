@@ -428,3 +428,6 @@ h2 { letter-spacing: -.028em; }
 .combine-topics summary { display: inline-flex; align-items: center; gap: 6px; }
 .combined-notes + .combined-notes { border-top: 1px solid var(--border); padding-top: 18px; }
 .combined-missing .row { gap: 10px; }
+
+/* Milestone 6A · Home plan-bonus line (the Study progress card has its own module) */
+.daily-bonus { margin-top: 8px; font-size: .84rem; }

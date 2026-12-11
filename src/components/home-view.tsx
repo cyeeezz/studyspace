@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ArrowRight, Clock3, NotebookPen } from 'lucide-react';
 import { Progress, State, SubjectIcon, TaskCard } from './ui';
+import { xpRewards } from '@/lib/gamification/rules';
 import { dailySummary, format, fromKey, type Colour, type Subject, type Task } from '@/lib/demo';
 
 // Shared Home sections. The demo passes its sample plan; the personal workspace passes its saved plan. Minutes are
@@ -24,12 +25,13 @@ export function TodayTasks({ tasks, subjects, actions, note, empty = 'No tasks s
   }) : typeof empty === 'string' ? <State>{empty}</State> : empty}</section>;
 }
 
-export function DailyProgress({ tasks, day, capacity }: { tasks: Task[]; day: string; capacity?: number }) {
+export function DailyProgress({ tasks, day, capacity, skipped = 0 }: { tasks: Task[]; day: string; capacity?: number; skipped?: number }) {
   const { today, completed, percent, remaining } = dailySummary(tasks, day);
   const planned = today.reduce((sum, task) => sum + task.minutes, 0);
   return <section className="card daily"><div className="row spread"><div><h2>Daily progress</h2><p>{today.length ? `${completed} of ${today.length} tasks complete` : 'No tasks scheduled'}</p></div><strong className="big-number">{percent}%</strong></div>
     <Progress value={percent} label="Daily study progress" /><div className="daily-bottom"><span><Clock3 size={16} /> {remaining} min remaining</span>
       {capacity !== undefined && <span className="quiet">{planned} of {capacity} min planned</span>}</div>
+    {today.length > 0 && <p className="quiet daily-bonus">{skipped ? 'A skipped session means no plan bonus today' : completed === today.length ? `Today’s plan complete · +${xpRewards.plan} XP bonus` : `Complete today’s plan for a +${xpRewards.plan} XP bonus`}</p>}
   </section>;
 }
 

@@ -2,7 +2,7 @@
 
 import { cookies } from 'next/headers';
 import { redirect, RedirectType } from 'next/navigation';
-import { authError, authModes, authOrigin, readAuthInput, recoveryCookie, type AuthActionState, type AuthMode } from '@/lib/account-auth';
+import { authError, authModes, authOrigin, readAuthInput, recoveryCookie, safeReturnPath, type AuthActionState, type AuthMode } from '@/lib/account-auth';
 import { requireAccount } from '@/lib/account-identity';
 import { createServerSupabase } from '@/lib/supabase/server';
 
@@ -42,7 +42,7 @@ export async function submitAuth(mode: AuthMode, _previous: AuthActionState, for
   const { error } = await client.auth.signInWithPassword({ email, password });
   if (error) return { error: authError(error, mode) };
   (await cookies()).delete(recoveryCookie);
-  redirect('/account', RedirectType.replace);
+  redirect(safeReturnPath(form.get('next')) ?? '/account', RedirectType.replace);
 }
 
 export async function signOut(): Promise<void> {

@@ -20,7 +20,7 @@ const notices: Record<string, string> = {
   connection: 'We couldn’t verify your session. Try signing in again.',
 };
 
-export function AuthPage({ mode, notice }: { mode: AuthMode; notice?: string }) {
+export function AuthPage({ mode, notice, next }: { mode: AuthMode; notice?: string; next?: string }) {
   const item = copy[mode];
   const available = Boolean(supabaseConfig() && authOrigin());
   const message = notice && Object.hasOwn(notices, notice) ? notices[notice] : undefined;
@@ -35,7 +35,7 @@ export function AuthPage({ mode, notice }: { mode: AuthMode; notice?: string }) 
       </header>
       {message && (available || notice !== 'unavailable') && <p role="status" className="auth-feedback">{message}</p>}
       {!available && <p role="status" className="auth-feedback">Account services are unavailable on this instance. The demo is available without an account.</p>}
-      <AuthForm mode={mode} available={available} />
+      <AuthForm mode={mode} available={available} next={next} />
       <div className="auth-links">
         {mode === 'login' && <Link className="text-link" href="/forgot-password">Forgot your password?</Link>}
         <Link className="text-link" href={item.link}>{item.linkText}</Link>

@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { ArrowRight, Check, Clock3, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { State } from '@/components/ui';
+import { RewardNote } from '@/components/progress-summary';
+import type { Reward } from '@/lib/gamification/rules';
 import { FlashcardReview } from '@/components/flashcard-review';
 import { NotesBody, SourceList } from '@/components/notes-view';
 import { QuizPanel } from './assessments';
@@ -43,6 +45,7 @@ export function ResourceStudy({ subject, topic, initial, guided = false, subject
   const progressed = useCallback((item: Activity) => { setJustDone(previous => ({ ...previous, [item]: true })); onProgress?.(); }, [onProgress]);
   const firstQuiz = useRef<string | null>(null);
   const [error, setError] = useState('');
+  const [reward, setReward] = useState<Reward | null>(null);
   const [busy, setBusy] = useState('');
 
   const request = useCallback(async <T,>(params: string, body?: object): Promise<T> => {
@@ -129,20 +132,22 @@ export function ResourceStudy({ subject, topic, initial, guided = false, subject
     <ActivityButtons label={guided ? 'Session activities' : 'Study resources'} items={shown.map(item => ({ key: names[item], status: statuses[item], pressed: !summary && activity === item, onSelect: () => select(item) }))} />
     {busy && <State kind="loading">{busy}</State>}
     {error && <State kind="error">{error}</State>}
+    <RewardNote reward={reward} />
 
     {!summary && activity === 'notes' && (!notes ? generator('notes') : <NotesPanel key={`${notes.resource}-${notes.version}`} data={data} busy={!!busy}
       onSave={body => post('Saving notes…', 'save-notes', { resource: notes.resource, baseVersion: notes.version, body })}
       onRegenerate={() => void generate('notes', true)} onApply={run => post('Replacing notes…', 'apply', { run })} onDiscard={run => post('Keeping current notes…', 'discard', { run })}
       onReviewed={() => run('Saving…', async () => {
         const { session } = await request<{ session: string }>('&action=start', { resource: notes.resource });
-        await request('&action=complete', { session });
+        const result = await request<{ reward?: Reward | null }>('&action=complete', { session });
+        setReward(result.reward ?? null);
         await load();
         if (plan) progressed('notes');
       })} reviewed={complete.notes}
       next={!guided && <button className="button primary" onClick={() => select('flashcards')}>Continue to flashcards <ArrowRight size={16} /></button>} allowance={allowance} />)}
 
     {!summary && activity === 'flashcards' && (!deck ? generator('flashcards') : <DeckPanel key={`${deck.resource}-${deck.version}`} subject={subject} deck={deck} done={deckDone} busy={!!busy}
-      request={request} reload={load} setError={setError} onCompleted={() => { void load(); if (plan) progressed('flashcards'); }}
+      request={request} reload={load} setError={setError} onCompleted={next => { setReward(next); void load(); if (plan) progressed('flashcards'); }}
       onRegenerate={() => void generate('flashcards', true)} onApply={run => post('Replacing deck…', 'apply', { run })} onDiscard={run => post('Keeping current deck…', 'discard', { run })}
       onSaveCard={(card, front, back) => post('Saving card…', 'save-card', { resource: deck.resource, card, front, back })}
       onDeleteCard={card => post('Deleting card…', 'delete-card', { card })} allowance={allowance} />)}
@@ -195,7 +200,7 @@ function NotesPanel({ data, busy, onSave, onRegenerate, onApply, onDiscard, onRe
 }
 
 function DeckPanel({ subject, deck, done, busy, request, reload, setError, onRegenerate, onApply, onDiscard, onSaveCard, onDeleteCard, allowance, onCompleted }: {
-  subject: string; deck: DeckView; done: boolean; busy: boolean; request: <T>(params: string, body?: object) => Promise<T>; reload: () => Promise<void>; onCompleted: () => void;
+  subject: string; deck: DeckView; done: boolean; busy: boolean; request: <T>(params: string, body?: object) => Promise<T>; reload: () => Promise<void>; onCompleted: (reward: Reward | null) => void;
   setError: (message: string) => void; onRegenerate: () => void; onApply: (run: string) => void; onDiscard: (run: string) => void;
   onSaveCard: (card: string | null, front: string, back: string) => void; onDeleteCard: (card: string) => void; allowance: React.ReactNode;
 }) {
@@ -220,9 +225,9 @@ function DeckPanel({ subject, deck, done, busy, request, reload, setError, onReg
       await request('&action=review', { session: id, card, rating: toRecall(rating), request: crypto.randomUUID() });
       const next = { ...rated, [card]: rating };
       if (deck.cards.every(item => next[item.id])) {
-        const result = await request<{ completed: boolean }>('&action=complete', { session: id });
+        const result = await request<{ completed: boolean; reward?: Reward | null }>('&action=complete', { session: id });
         setCompleted(result.completed);
-        if (result.completed) onCompleted();
+        if (result.completed) onCompleted(result.reward ?? null);
       }
     } catch (cause) {
       setRated(current => { const copy = { ...current }; delete copy[card]; return copy; });

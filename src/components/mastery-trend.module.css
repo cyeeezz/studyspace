@@ -1,0 +1,7 @@
+/* Mastery trend key (shared by demo and personal Profiles). */
+.key { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.key li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 8px; row-gap: 2px; font-size: .88rem; }
+.key li > small { grid-column: 2 / -1; }
+.key :global(.mastery-text) { font-size: .82rem; }
+.swatch { width: 14px; height: 0; border-top: 2px dashed var(--tone-ink); }
+@media (max-width: 540px) { .key li { grid-template-columns: auto minmax(0, 1fr); } .key li > :global(.mastery-text), .key li > small { grid-column: 2; } }

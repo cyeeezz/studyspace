@@ -1,3 +1,4 @@
+import { completionReward } from '@/lib/gamification/server';
 import { z } from 'zod';
 import { permitsMaterialMutation } from '@/lib/materials/mutation-origin';
 import { createServerSupabase } from '@/lib/supabase/server';
@@ -57,7 +58,11 @@ async function handler(request: Request) {
     else if (action === 'start') result = { attempt: await startAttempt(context, parse(assessmentInput, input).assessment) };
     else if (action === 'save') { const data = parse(saveInput, input); result = { ok: await saveResponses(context, data.attempt, data.responses) }; }
     else if (action === 'check') { const data = parse(checkInput, input); result = { ok: await checkQuestion(context, data.attempt, data.question, data.responses[data.question] ?? {}) }; }
-    else if (action === 'submit') { const data = parse(saveInput, input); result = { summary: await submitAttempt(context, data.attempt, data.responses) }; }
+    else if (action === 'submit') {
+      const data = parse(saveInput, input);
+      const summary = await submitAttempt(context, data.attempt, data.responses);
+      result = { summary, reward: await completionReward(client, user.id, data.attempt) };
+    }
     else if (action === 'mark') result = await markWrittenAnswers(context, parse(attemptInput, input).attempt);
     else if (action === 'archive') result = { ok: await archiveAssessment(context, parse(assessmentInput, input).assessment) };
     else throw new AssessmentError(400, 'Choose an assessment action.');

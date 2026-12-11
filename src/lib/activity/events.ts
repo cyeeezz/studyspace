@@ -7,7 +7,7 @@ import type { DayActivity } from '../activity-calendar';
 // Individual card ratings belong to their session and are never counted separately, so one review session is one
 // activity. Generation runs, marking, mastery calculations and page views create no event.
 export type ActivityKind = 'Notes' | 'Flashcards' | 'Quiz' | 'Diagnostic';
-export type ActivityEvent = { id: string; kind: ActivityKind; at: string; subjectId: string; topicId?: string; assessmentId?: string; cards?: number };
+export type ActivityEvent = { id: string; kind: ActivityKind; at: string; subjectId: string; topicId?: string; assessmentId?: string; cards?: number; completed?: boolean };
 export type SessionRow = { id: string; subject_id: string; topic_id: string; kind: 'notes' | 'flashcards'; completed_at: string | null };
 export type ReviewRow = { session_id: string; reviewed_at: string };
 export type AttemptRow = { id: string; subject_id: string; assessment_id: string; mode: 'practice' | 'diagnostic'; submitted_at: string | null };
@@ -29,7 +29,7 @@ export function learningEvents(sessions: SessionRow[], reviews: ReviewRow[], att
     }
     const rated = ratings.get(session.id);
     const at = session.completed_at ?? rated?.last;
-    if (at) events.push({ id: session.id, kind: 'Flashcards', at, subjectId: session.subject_id, topicId: session.topic_id, cards: rated?.count ?? 0 });
+    if (at) events.push({ id: session.id, kind: 'Flashcards', at, subjectId: session.subject_id, topicId: session.topic_id, cards: rated?.count ?? 0, completed: !!session.completed_at });
   }
   for (const attempt of attempts) {
     if (!attempt.submitted_at || seen.has(attempt.id)) continue;
