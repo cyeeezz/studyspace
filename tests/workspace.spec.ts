@@ -76,7 +76,7 @@ test('subject edit, file selection and calendar rescheduling', async ({ page }) 
   await expect(page.getByText('Demo selection saved.')).toBeVisible();
   await page.getByRole('navigation').getByRole('link', { name: 'Calendar' }).click();
   await page.getByRole('button', { name: 'Month', exact: true }).click();
-  await page.locator('summary').filter({ hasText: 'Quadratic equations' }).click();
+  await page.locator('summary').filter({ hasText: 'Differentiation' }).first().click();
   await page.getByRole('button', { name: 'Move task' }).click();
   await page.getByLabel('New date').fill('2026-12-13');
   await page.getByRole('button', { name: 'Save new date' }).click();

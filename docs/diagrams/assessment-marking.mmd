@@ -1,0 +1,18 @@
+%% Source: docs/ARCHITECTURE.md
+flowchart TB
+  GEN["Generate a practice quiz or diagnostic<br/>(AI, cited, Zod-validated; keys stored privately)"] --> ATT["Start an attempt"]
+  ATT --> ANS["Student answers<br/>(saved as they go)"]
+  ANS -->|"practice: Check answer"| CHK["Mark that question<br/>and reveal feedback"]
+  ANS -->|"Submit"| OBJ["Deterministic marking of objective parts<br/>(including multiple-select partial credit)"]
+  CHK --> ANS
+  OBJ --> W{"Written parts?"}
+  W -->|"no"| RES["Saved results and feedback"]
+  W -->|"yes"| PEND["Awaiting marking<br/>(not counted)"]
+  PEND -->|"Mark written answers"| RULE["Rules first: non-answers 0,<br/>exact model answer full marks"]
+  RULE --> AIM["AI-assisted rubric marking<br/>(batches of up to 4 answers)"]
+  AIM --> RV{"Rubric validation:<br/>criteria match, marks within limits"}
+  RV -->|"valid"| RES
+  RV -->|"invalid or failed"| FAIL["Stays pending with a reason;<br/>Retry marking"]
+  FAIL -->|"Retry marking"| AIM
+  RES --> EV["Marked answers become<br/>learning evidence"]
+  EV --> MAS["Mastery recalculated on next read"]

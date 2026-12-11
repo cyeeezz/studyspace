@@ -56,7 +56,7 @@ These tests use a throwaway local database and REST API in Docker and a mocked s
 1. Install and start **Docker Desktop**.
 2. Use a separate clone, which has no `.env.local`, so the tests cannot reach your real project:
    ```powershell
-   cd C:\Users\meeke
+   cd $HOME
    git clone --branch handover/milestone-3c https://github.com/cyeeezz/studyspace.git studyspace-tests
    cd studyspace-tests
    npm.cmd ci

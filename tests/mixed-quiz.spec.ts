@@ -140,7 +140,14 @@ test('expanded map, inspector and list preserve the viewport; touch pinch zooms'
 });
 
 test('submitting a guided mixed quiz completes the activity while written marks remain pending', async ({ page }) => {
-  await page.goto('/study?task=functions'); await ready(page);
+  // The planner schedules Functions (flashcards, then its curated mixed-format quiz) for the next study day.
+  const task = 'maths-2:2026-12-11';
+  await page.goto(`/study?task=${task}`); await ready(page);
+  for (const rating of ['Good', 'Good', 'Good']) {
+    await page.getByRole('button', { name: /Reveal answer/ }).click();
+    await page.getByRole('button', { name: rating, exact: true }).click();
+  }
+  await page.getByRole('button', { name: 'Continue to quiz' }).click();
   await page.getByLabel('Numerical value').fill('14');
   await next(page);
   await page.getByLabel('Your written response').fill('Every real input gives one output when squared.');
@@ -155,9 +162,9 @@ test('submitting a guided mixed quiz completes the activity while written marks 
   await page.getByRole('button', { name: 'Finish session' }).click();
   await page.reload(); await ready(page);
   await expect(page.getByRole('button', { name: 'Finish session' })).toHaveCount(0);
-  const demo = await page.evaluate(() => JSON.parse(localStorage.getItem('study-workspace-demo-v1')!));
+  const demo = await page.evaluate(() => JSON.parse(localStorage.getItem('study-workspace-demo-v2')!));
   expect(demo.quizzes).toBe(9);
-  expect(demo.tasks.find((task: { id: string }) => task.id === 'functions').done).toBe(true);
+  expect(demo.tasks.find((item: { id: string }) => item.id === task).done).toBe(true);
 });
 
 test('desktop wheel zoom anchors to the cursor and connected edges move before the drag is saved', async ({ page }) => {
@@ -186,7 +193,7 @@ test('desktop wheel zoom anchors to the cursor and connected edges move before t
   await capture(page, 'graph-selected-desktop');
   const path = page.locator('.react-flow__edge-path').first();
   const pathBefore = await path.getAttribute('d');
-  const stored = () => page.evaluate(() => localStorage.getItem('study-workspace-demo-v1'));
+  const stored = () => page.evaluate(() => localStorage.getItem('study-workspace-demo-v2'));
   const storageBefore = await stored();
   const item = (await node.boundingBox())!;
   await page.mouse.move(item.x + item.width / 2, item.y + item.height / 2);

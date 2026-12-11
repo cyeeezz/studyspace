@@ -1,0 +1,17 @@
+%% Source: docs/ARCHITECTURE.md
+flowchart TB
+  subgraph DemoMode["Demo (no account)"]
+    direction LR
+    D1["Sample subjects, resources<br/>and question bank"] --> D3["syncDemo: real topicMastery<br/>and buildPlan on demo evidence"]
+    D2[("Browser storage")] --> D3
+  end
+  subgraph Personal["Personal workspace"]
+    direction LR
+    P2[("Supabase: owner-scoped<br/>tables and Storage")] --> P3["readMastery, ensurePlan,<br/>readGamification on the server"] --> P1["Server Components<br/>and actions"]
+  end
+  subgraph Shared["Shared presentation components"]
+    direction LR
+    C1["home-view, calendar-view,<br/>study-layout, subject-view"] ~~~ C2["knowledge-map, quiz-question,<br/>mastery-view, mastery-trend"] ~~~ C3["activity-heatmap,<br/>progress-summary, header"]
+  end
+  DemoMode -->|"demo data"| Shared
+  Personal -->|"personal data"| Shared

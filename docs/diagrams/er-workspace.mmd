@@ -1,0 +1,17 @@
+%% Source: docs/DATABASE_SCHEMA.md
+erDiagram
+  AUTH_USERS ||--|| profiles : has
+  AUTH_USERS ||--o| study_preferences : has
+  AUTH_USERS ||--o{ subjects : owns
+  subjects ||--o{ exams : has
+  subjects ||--o{ topics : contains
+  topics ||--o{ topics : "parent of"
+  topics ||--o{ topic_edges : "source of"
+  topics ||--o{ topic_edges : "target of"
+  subjects ||--o{ documents : holds
+  documents ||--o{ document_chunks : "split into"
+  subjects ||--o{ topic_analysis_runs : "analysed by"
+  topics ||--o{ topic_material_sources : "cited by"
+  document_chunks ||--o{ topic_material_sources : supports
+  topic_analysis_runs ||--o{ topic_material_sources : confirmed
+  AUTH_USERS ||--o| topic_analysis_allowances : "may have"

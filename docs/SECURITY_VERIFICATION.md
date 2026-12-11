@@ -147,3 +147,14 @@ Run on 11 December 2026 against the hosted project after the owner applied migra
 | Account B reads A's answers, runs rule marking, reserves or finishes marking, or writes marks on A's attempt | Owner-run probe, rolled back | Pass: 0 rows, every function refused, writes denied |
 
 The probe was rehearsed on disposable PostgreSQL, including injected faults that it reported, and leaves every row unchanged. Marking functions still run with the student's own session, so a student calling them directly could only record marks on their own pending answers (see [assessments](ASSESSMENTS.md#written-answer-marking-milestone-4c)). No other security issue was found.
+
+## Hosted schema and plan verification (12 December 2026)
+
+The owner ran both read-only probes in the hosted Supabase SQL Editor and reported the expected successful results. These are the owner's reported results; no raw output was captured in the repository.
+
+| Check | Method | Result |
+| --- | --- | --- |
+| `supabase/tests/hosted_schema_verification.sql`: migrations 1–9 present, with tables, columns, functions and signatures, RLS and policies, indexes, constraints, triggers, and table, column and function permissions | Owner, hosted SQL Editor | Pass |
+| `supabase/tests/hosted_plan_probe.sql`: study-plan isolation between two accounts and anonymous denial, leaving data unchanged | Owner, hosted SQL Editor | Pass |
+
+Because the schema verification passed, including its function-permission checks, the conditional `supabase/corrections/revoke_anon_function_execute.sql` was not needed. Hosted security acceptance of the study plan (migration 9) is complete.

@@ -14,53 +14,49 @@ async function openGraph(page: Page) {
 }
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name, exact: true });
 
-test('guided study progresses through notes, three cards and quiz, then finishes once', async ({ page }) => {
+test('guided study follows the planner session through three cards and a quiz, then finishes once', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await ready(page);
+  // The demo plan comes from the adaptive planner: today's first session is Differentiation (flashcards, then quiz).
   await page.getByRole('link', { name: 'Continue studying' }).click();
   const sessionProgress = page.getByRole('progressbar', { name: 'Session progress' });
   await expect(sessionProgress).toHaveAttribute('aria-valuenow', '0');
   await expect(page.getByRole('button', { name: 'Finish session' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Compiled notes' })).toBeVisible();
-  await capture(page, 'study-notes');
-  await page.getByRole('button', { name: 'Mark as reviewed' }).click();
-  await expect(sessionProgress).toHaveAttribute('aria-valuenow', '33');
-  await page.getByRole('button', { name: 'Continue to flashcards' }).click();
   await page.getByRole('button', { name: /Reveal answer/ }).click();
+  await capture(page, 'study-flashcards');
   await page.getByRole('button', { name: 'Good', exact: true }).click();
   await expect(page.getByText(/Card 2 of 3/)).toBeVisible();
   await page.reload();
   await ready(page);
   await expect(page.getByText(/Card 2 of 3/)).toBeVisible();
   await page.getByRole('button', { name: /Reveal answer/ }).click();
-  await capture(page, 'study-flashcards');
   await page.getByRole('button', { name: 'Again', exact: true }).click();
   await expect(page.getByText(/Card 3 of 3/)).toBeVisible();
   await page.getByRole('button', { name: /Reveal answer/ }).click();
   await page.getByRole('button', { name: 'Easy', exact: true }).click();
   await expect(page.getByText(/Review complete.*1 marked for future review/)).toBeVisible();
-  await expect(sessionProgress).toHaveAttribute('aria-valuenow', '67');
+  await expect(sessionProgress).toHaveAttribute('aria-valuenow', '50');
   await page.getByRole('button', { name: 'Continue to quiz' }).click();
-  await page.getByRole('radio', { name: 'x = 2 or 3', exact: true }).check();
+  await page.getByRole('radio', { name: '3x²', exact: true }).check();
   await page.getByRole('button', { name: 'Check answer' }).click();
-  await expect(page.getByRole('radio', { name: 'x = 2 or 3', exact: true })).toBeDisabled();
+  await expect(page.getByRole('radio', { name: '3x²', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Next question' }).click();
-  await page.getByRole('radio', { name: 'The factors must be equal' }).check();
+  await page.getByRole('radio', { name: 'The average of all outputs' }).check();
   await page.reload();
   await ready(page);
   await expect(page.getByText(/Question 2 of 3/)).toBeVisible();
-  await expect(page.getByRole('radio', { name: 'The factors must be equal' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'The average of all outputs' })).toBeChecked();
   await page.getByRole('button', { name: 'Check answer' }).click();
   await expect(page.getByText(/^Incorrect\./)).toBeVisible();
   await capture(page, 'study-quiz');
   await page.getByRole('button', { name: 'Next question' }).click();
-  await page.getByRole('radio', { name: '−2 and −3', exact: true }).check();
+  await page.getByRole('radio', { name: '2x', exact: true }).check();
   await page.getByRole('button', { name: 'Check answer' }).click();
   await page.getByRole('button', { name: 'Submit quiz' }).click();
   await expect(page.getByText('2 of 3 correct · 67%')).toBeVisible();
   await page.getByRole('button', { name: 'Review incorrect answers' }).click();
-  await expect(page.getByText(/Your answer · The factors must be equal/)).toBeVisible();
+  await expect(page.getByText(/Your answer · The average of all outputs/)).toBeVisible();
   await expect(sessionProgress).toHaveAttribute('aria-valuenow', '100');
   await page.getByRole('button', { name: 'View session summary' }).click();
   await expect(page.getByText('3 flashcards reviewed.')).toBeVisible();
@@ -68,10 +64,10 @@ test('guided study progresses through notes, three cards and quiz, then finishes
   await expect(page.getByText(/Session complete. Your plan has been updated/)).toBeVisible();
   await capture(page, 'study-summary');
   await nav(page, 'Home').click();
-  await expect(page.getByText('2 of 3 tasks complete')).toBeVisible();
+  await expect(page.getByText(/2 of \d+ tasks complete/)).toBeVisible();
   await nav(page, 'Calendar').click();
-  await expect(page.locator('summary').filter({ hasText: 'Quadratic equations' })).toContainText('Done');
-  await page.goto('/study?task=quadratic');
+  await expect(page.locator('summary').filter({ hasText: 'Differentiation' }).filter({ hasText: 'Done' })).toHaveCount(1);
+  await page.goto('/study?task=maths-3:2026-12-10');
   await ready(page);
   await expect(page.getByText(/Session complete. Your plan has been updated/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Finish session' })).toHaveCount(0);
@@ -138,10 +134,10 @@ test('map highlights relationships, pans, zooms, fits, persists drag and links t
   await expect.poll(() => node.evaluate(element => element.style.transform)).toBe(dragged);
   await page.getByLabel('Relationships', { exact: true }).selectOption('related');
   await expect(page.locator('.react-flow__edge')).toHaveCount(1);
-  // Mastery filters use the same states as the node labels: biology's sample topics are 72%, 64% and 56%.
+  // Mastery filters use the same states as the node labels: the engine estimates biology's sample topics at 66%, 66% and 50%.
   await page.getByLabel('Mastery', { exact: true }).selectOption('developing');
   await expect(page.locator('.react-flow__node')).toHaveCount(1);
-  await expect(page.locator('.react-flow__node').first()).toContainText('56% · sample');
+  await expect(page.locator('.react-flow__node').first()).toContainText('50% · sample');
   await page.getByLabel('Mastery', { exact: true }).selectOption('all');
   await page.getByLabel('Topic search').fill('membranes');
   await expect(page.locator('.react-flow__node')).toHaveCount(1);

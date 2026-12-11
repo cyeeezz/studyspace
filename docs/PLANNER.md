@@ -1,6 +1,45 @@
-# Adaptive study planner (Milestone 5B)
+# Adaptive study planner
 
-**Status:** implemented with deterministic tests; awaiting owner review. No AI is used to plan, schedule or explain.
+**Status:** implemented and accepted, with deterministic tests. No AI is used to plan, schedule or explain. The demo runs this same engine on its sample evidence.
+
+<!-- diagram: scheduling-workflow -->
+```mermaid
+flowchart TB
+  IN["Inputs per topic and student<br/>• mastery and state<br/>• evidence confidence and coverage<br/>• exam dates<br/>• routine minutes, weekly limit, session length<br/>• prerequisite links<br/>• review dates, recent notes, recall ratings<br/>• available notes, flashcards, quizzes, sources"]
+  IN --> P["Priority per topic: weighted mastery gap,<br/>exam urgency, evidence gap, revision,<br/>prerequisite importance"]
+  P --> A["Activities by category<br/>(at most two per session)"]
+  A --> C["Capacity per day: routine minutes,<br/>weekly limit, minus fixed sessions"]
+  C --> S["Place sessions: spread before exams,<br/>subject fairness, repeat gap,<br/>prerequisites first"]
+  S --> SAVE["save_study_plan: replace only planned,<br/>unmoved sessions from today<br/>(revision check)"]
+  SAVE --> DB[("planned_sessions")]
+  DB --> H["Home"] & G["Guided Study"] & K["Calendar"]
+  EV["New learning evidence:<br/>notes, flashcards, quiz attempts"] --> SYNC["sync_study_plan:<br/>done activities and status"]
+  SYNC --> DB
+  EV -->|"changes the inputs hash"| P
+```
+
+Completed, in-progress, skipped, missed and moved sessions are never rewritten. New evidence only changes the sessions that are still planned and eligible for replanning.
+
+<!-- diagram: session-lifecycle -->
+```mermaid
+stateDiagram-v2
+  [*] --> planned: save_study_plan
+  planned --> in_progress: some assigned activities done
+  planned --> completed: all assigned activities done
+  in_progress --> completed: remaining activities done
+  planned --> missed: date passed with no evidence
+  missed --> in_progress: evidence recorded later
+  missed --> completed: evidence recorded later
+  planned --> skipped: Skip session
+  missed --> skipped: Skip session
+  planned --> planned: Move session (pinned)
+  missed --> planned: Move session (pinned)
+  planned --> [*]: replaced on replanning (only if not moved)
+  completed --> [*]
+  skipped --> [*]
+```
+
+An activity counts as done when, after the session was created, the student completed a notes or flashcard session for the topic or submitted an attempt on a quiz linked to it, in Guided or Free Study. Opening a session does not change its status. Moved sessions are pinned and planned around.
 
 ## What students see
 

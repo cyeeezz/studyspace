@@ -325,7 +325,8 @@ test.describe('account flows with a local Auth API fixture', () => {
 
   test('protects personal pages, reports login errors and isolates sign-out and account switching', async ({ page }) => {
     await page.goto(app + '/account/onboarding');
-    await expect(page).toHaveURL(app + '/login?notice=required');
+    // Sign-in remembers the requested personal page (validated) and returns there afterwards.
+    await expect(page).toHaveURL(app + '/login?notice=required&next=%2Faccount%2Fonboarding');
     if (process.env.STUDY_SCREENSHOTS) await page.screenshot({ path: process.env.STUDY_SCREENSHOTS + '/login.png' });
     await page.getByLabel('Email address').fill('first@example.test');
     await page.getByLabel('Password', { exact: true }).fill('incorrect');
@@ -453,7 +454,7 @@ test.describe('account flows with a local Auth API fixture', () => {
     await page.getByRole('button', { name: 'mint' }).click();
     await capture('subject');
     await page.getByRole('button', { name: 'Save subject' }).click();
-    await expect(page.getByRole('link', { name: 'Manage', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Subject name' })).toHaveCount(0);
     await page.getByText('Import your notes', { exact: true }).click();
     await expect(page.getByRole('button', { name: 'Browse files', exact: true })).toBeVisible();
@@ -567,8 +568,9 @@ test.describe('account flows with a local Auth API fixture', () => {
     await expect(page.getByRole('button', { name: 'Generate quiz' })).toHaveCount(0);
     if (screenshots) await page.screenshot({ path: screenshots + '/personal-study.png' });
     await page.getByRole('navigation', { name: 'Personal navigation' }).getByText('Calendar').click();
-    await expect(page.getByLabel('Subject')).toContainText(second);
-    await page.getByLabel('Subject').selectOption({ label: first + ' revised' });
+    await expect(page).toHaveURL(/\/account\/calendar/);
+    await expect(page.getByRole('combobox', { name: 'Subject' })).toContainText(second);
+    await page.getByRole('combobox', { name: 'Subject' }).selectOption({ label: first + ' revised' });
     if (screenshots) await page.screenshot({ path: screenshots + '/personal-calendar.png' });
 
     await page.getByRole('navigation', { name: 'Personal navigation' }).getByText('Subjects').click();
@@ -635,7 +637,7 @@ test.describe('account flows with a local Auth API fixture', () => {
       await mobile.getByRole('button', { name: 'Sign out' }).click();
       await expect(mobile.getByText('You’re signed out.')).toBeVisible();
       await mobile.goto(app + '/account/subjects');
-      await expect(mobile).toHaveURL(app + '/login?notice=required');
+      await expect(mobile).toHaveURL(app + '/login?notice=required&next=%2Faccount%2Fsubjects');
       await signInAs(mobile, accounts[0].email);
       await mobile.goto(app + '/account/profile');
       await expect(mobile.getByText('Europe/London', { exact: true })).toBeVisible();

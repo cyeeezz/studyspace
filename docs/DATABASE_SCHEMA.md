@@ -1,6 +1,85 @@
 # Supabase data model
 
-This is the proposed schema. All IDs are UUIDs unless stated otherwise. Use UTC timestamptz for event timestamps, date for calendar allocations and exams, and an IANA timezone for display and deriving event dates. Every private table carries owner_id bound to auth.users(id), including child tables. Use composite foreign keys with owner_id and subject_id where applicable to prevent cross-tenant and cross-subject references.
+The implemented schema is defined by the nine migrations in `supabase/migrations` (see [setup](SETUP.md#database-migrations) for the order). The diagrams below show the actual tables and relationships; the original design notes follow for reference.
+
+## Entity relationships
+
+Every table below carries `owner_id` (the Supabase Auth user) and is protected by row-level security. Child tables use composite foreign keys on (owner, subject, id), so a record can never point into another student's subject. The diagrams are grouped by domain for readability and use the actual table names from `supabase/migrations`.
+
+### Workspace and materials
+
+<!-- diagram: er-workspace -->
+```mermaid
+erDiagram
+  AUTH_USERS ||--|| profiles : has
+  AUTH_USERS ||--o| study_preferences : has
+  AUTH_USERS ||--o{ subjects : owns
+  subjects ||--o{ exams : has
+  subjects ||--o{ topics : contains
+  topics ||--o{ topics : "parent of"
+  topics ||--o{ topic_edges : "source of"
+  topics ||--o{ topic_edges : "target of"
+  subjects ||--o{ documents : holds
+  documents ||--o{ document_chunks : "split into"
+  subjects ||--o{ topic_analysis_runs : "analysed by"
+  topics ||--o{ topic_material_sources : "cited by"
+  document_chunks ||--o{ topic_material_sources : supports
+  topic_analysis_runs ||--o{ topic_material_sources : confirmed
+  AUTH_USERS ||--o| topic_analysis_allowances : "may have"
+```
+
+### Learning resources and assessments
+
+<!-- diagram: er-resources -->
+```mermaid
+erDiagram
+  topics ||--o{ resources : "notes or deck"
+  resources ||--o{ resource_versions : versions
+  resource_versions ||--o{ flashcards : contains
+  resource_versions ||--o{ resource_citations : cites
+  document_chunks ||--o{ resource_citations : "cited passage"
+  topics ||--o{ resource_generation_runs : "generation runs"
+  resources ||--o{ resource_sessions : "studied in"
+  resource_sessions ||--o{ card_reviews : records
+  flashcards ||--o{ card_reviews : rated
+```
+
+<!-- diagram: er-assessments -->
+```mermaid
+erDiagram
+  subjects ||--o{ assessments : has
+  assessments ||--o{ assessment_versions : versions
+  assessments ||--o{ assessment_topics : covers
+  topics ||--o{ assessment_topics : "assessed by"
+  assessment_versions ||--o{ assessment_questions : contains
+  assessment_questions ||--|| assessment_answer_keys : "private key"
+  assessment_questions ||--o{ assessment_citations : cites
+  assessments ||--o{ assessment_attempts : attempted
+  assessment_attempts ||--o{ assessment_answers : answers
+  assessment_questions ||--o{ assessment_answers : answered
+  assessment_attempts ||--o{ assessment_events : "event log"
+```
+
+`resource_generation_runs` also record assessment generation and written-marking runs (linked from `assessments` and `assessment_answers`). `assessment_answer_keys` has no client grant.
+
+### Activity and planning
+
+<!-- diagram: er-planning -->
+```mermaid
+erDiagram
+  AUTH_USERS ||--o| study_plans : "has one"
+  AUTH_USERS ||--o{ planned_sessions : "is scheduled"
+  topics ||--o{ planned_sessions : "planned for"
+  topics ||--o{ resource_sessions : "notes and flashcard sessions"
+  topics ||--o{ assessment_answers : "marked evidence"
+  assessments ||--o{ assessment_attempts : "submitted attempts"
+```
+
+Learning activity, mastery, XP and streaks are derived when read from `resource_sessions`, `card_reviews`, `assessment_attempts`, `assessment_answers` and `planned_sessions`. No separate activity, mastery or reward tables exist.
+
+## Original design notes
+
+This was the original proposed schema; some proposed relations (for example `exam_topics`, generic generation jobs and events) were not implemented or were implemented under the names shown above. All IDs are UUIDs unless stated otherwise. Use UTC timestamptz for event timestamps, date for calendar allocations and exams, and an IANA timezone for display and deriving event dates. Every private table carries owner_id bound to auth.users(id), including child tables. Use composite foreign keys with owner_id and subject_id where applicable to prevent cross-tenant and cross-subject references.
 
 | Relation | Fields and invariants |
 | --- | --- |

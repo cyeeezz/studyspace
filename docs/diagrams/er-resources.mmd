@@ -1,0 +1,11 @@
+%% Source: docs/DATABASE_SCHEMA.md
+erDiagram
+  topics ||--o{ resources : "notes or deck"
+  resources ||--o{ resource_versions : versions
+  resource_versions ||--o{ flashcards : contains
+  resource_versions ||--o{ resource_citations : cites
+  document_chunks ||--o{ resource_citations : "cited passage"
+  topics ||--o{ resource_generation_runs : "generation runs"
+  resources ||--o{ resource_sessions : "studied in"
+  resource_sessions ||--o{ card_reviews : records
+  flashcards ||--o{ card_reviews : rated
