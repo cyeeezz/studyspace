@@ -1,0 +1,28 @@
+# Studyspace · The Empathetic AI Hackathon Phase 3
+
+**Less pressure. More progress.**
+**Less planning. More learning.**
+
+[Live application](https://studyspace-beta-lovat.vercel.app) · [Public demo](https://studyspace-beta-lovat.vercel.app/demo) · [Final PowerPoint](Studyspace_Presentation.pptx) · [Product video](Studyspace_Product_Video.mp4)
+
+Studyspace is an adaptive revision workspace that helps students turn their own materials and marked practice into an editable plan shaped by their available time. AI assists with selected tasks on request. Assessment evidence and deterministic controls drive mastery and planning.
+
+## Judge walkthrough
+
+1. Open the public demo, which needs no account, or watch the standalone 1:57 product video.
+2. In the sample workspace, reset demo changes in Profile and inspect Maya’s calendar. Open Differentiation, submit objective practice and review Subjects and Calendar.
+3. Look at evidence confidence, optional diagnostics and the ability to move sessions or choose Free Study. See [learner scenarios](USER_SCENARIOS.md) for branches and fallback.
+
+The demo uses authored sample content, browser-local state and working rules. Its self-assessed written feedback is simulated. Earlier personal-account Preview checks are developer-reported. Current registration email delivery, password recovery and Production smoke tests remain unconfirmed. See [deployment status](../DEPLOYMENT.md).
+
+## Documentation
+
+| Area | Read |
+|---|---|
+| Product and walkthrough | [Project README](../../README.md), [product specification](../PRODUCT_SPEC.md), [user guide](../USER_GUIDE.md), [demo guide](../DEMO_GUIDE.md), [scenarios](USER_SCENARIOS.md) |
+| Technology and safeguards | [Architecture](../ARCHITECTURE.md), [responsible AI](RESPONSIBLE_AI.md), [inference](../INFERENCE.md), [security verification](../SECURITY_VERIFICATION.md), [limitations](../LIMITATIONS.md) |
+| Market and feasibility | [Business plan](BUSINESS_PLAN.md) |
+| Team and transparency | [Team](TEAM.md), [AI use log](AI_USE_LOG.md), [media credits](MEDIA_CREDITS.md) |
+| Sources | [References](REFERENCES.md) |
+
+Students and educators are welcome to express interest in a future supervised pilot. The proposal does not represent an established partnership.

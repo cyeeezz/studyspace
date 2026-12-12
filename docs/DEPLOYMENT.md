@@ -1,6 +1,8 @@
 # Deployment guide
 
-Studyspace is a standard Next.js App Router application with Node.js server routes. The intended host is **Vercel**, connected to the GitHub repository, with the existing **Supabase** project and **Fireworks AI** for inference. Nothing in this guide has been deployed yet. Each deployment, any hosted SQL and any live inference needs separate owner approval.
+Studyspace uses Next.js App Router with Node.js server routes, Vercel hosting, Supabase and Fireworks AI. [Application](https://studyspace-beta-lovat.vercel.app) · [Public demo](https://studyspace-beta-lovat.vercel.app/demo).
+
+The developer reports earlier Preview checks of registration and sign-in with custom SMTP, document processing, live AI, mastery and adaptive scheduling. Brevo subsequently reported a sending restriction and account review. Current registration email delivery and password recovery remain unconfirmed. Final Production smoke tests remain unconfirmed. Judges can use the account-free demo. Each deployment, hosted SQL action and live inference check needs separate owner approval.
 
 ## Build requirements
 
@@ -43,7 +45,7 @@ Apply the nine migrations once, in order, to the empty project as described in [
 
 1. **Authentication → URL Configuration.** Set **Site URL** to the production origin. Add `https://YOUR_PRODUCTION_ORIGIN/auth/confirm` to **Redirect URLs**, keeping `http://localhost:3000/auth/confirm` for development.
 2. Keep **Confirm email** enabled and the default **Confirm signup** and **Reset password** templates. Links return a PKCE code to `/auth/confirm`.
-3. **Email delivery:** Supabase's default sender is limited in recipients and volume. Before opening registration to judges or the public, configure **custom SMTP** (Authentication → Emails → SMTP settings). Until then, demonstrate personal accounts with team accounts that are already confirmed.
+3. **Email delivery:** Supabase's default sender is limited in recipients and volume. Verify custom SMTP end to end for a new account and password recovery before relying on public registration. For a personal-workspace demonstration, use an already confirmed team account.
 
 ### Storage and data security
 
@@ -62,7 +64,6 @@ Apply the nine migrations once, in order, to the empty project as described in [
 2. In Vercel, import the GitHub repository and choose the Next.js preset. Set the Node.js version to 22 or 24, and add the environment variables above.
 3. Deploy a **Preview** first and run the smoke tests below. Then promote to **Production**.
 4. Update the Supabase Site URL and Redirect URLs for the final production origin.
-5. Replace the deployment-link placeholder in `README.md`.
 
 ## Post-deployment smoke tests
 
@@ -92,10 +93,6 @@ Both hosted checks passed on 12 December 2026 (owner-reported; see [security ver
 
 ## Remaining manual actions before release
 
-1. ✅ Hosted schema and plan checks: done and recorded.
-2. Decide whether to record the migration history for CLI use, with approval.
-3. Configure custom SMTP, or plan the demonstration around pre-confirmed accounts.
-4. Create the Vercel project and add the environment variables. Set the provider spending limit.
-5. Update the Supabase Auth URLs for the production origin.
-6. Approve and perform the merge, the Preview deployment, the smoke tests and the Production promotion.
-7. Replace the README deployment-link placeholder.
+1. Confirm restoration of custom SMTP sending and verify registration and recovery from the intended origin.
+2. Confirm Production Auth URLs, provider settings and spending controls before running the approved Production smoke checks.
+3. Decide whether to record the migration history for CLI use, with approval.
