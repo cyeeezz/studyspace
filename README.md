@@ -1,16 +1,21 @@
 # Studyspace
 
+**Less pressure. More progress.**
 **Less planning. More learning.**
+
+**The Empathetic AI Hackathon · Phase 3**
+
+[Live application](https://studyspace-beta-lovat.vercel.app) · [Public demo](https://studyspace-beta-lovat.vercel.app/demo) · [Final PowerPoint](docs/submission/Studyspace_Presentation.pptx) · [Product video](docs/submission/Studyspace_Product_Video.mp4) · [Submission guide](docs/submission/README.md)
 
 Studyspace is an adaptive revision workspace. Students bring their own notes, Studyspace organises them into a knowledge map, turns them into source-grounded study resources, measures understanding through marked practice, and keeps a short study plan that adapts as new evidence arrives.
 
-> **Live application:** _deployment link to be added after release_ · **No account needed:** the built-in demo opens with a populated sample workspace.
-
-![Studyspace Home with today's adaptive plan](docs/assets/screenshots/home-plan.png)
+[![Studyspace Home with today's adaptive plan. Select to open the product video.](docs/assets/screenshots/home-plan.png)](docs/submission/Studyspace_Product_Video.mp4)
 
 ## The problem
 
 Revision planning is hard to do well. Students juggle several subjects and exam dates. They often reread notes instead of testing themselves, and rarely know which topics are actually weak. Generic timetables ignore what a student already knows, and AI chat tools produce material with no link back to the student's own sources and no record of progress.
+
+PISA 2022 students across OECD countries reported an average of 1.5 hours of homework per day in a typical school week. Malaysia was among systems reporting relatively high mathematics anxiety. These observations inform the learner problem and do not measure Studyspace’s effects. [Research references](docs/submission/REFERENCES.md#education-and-responsible-ai)
 
 ## Who it is for
 
@@ -59,7 +64,17 @@ flowchart TB
   Adapt -.->|"next sessions target the weakest<br/>and most urgent topics"| Learn
 ```
 
-Every new marked answer updates the mastery estimate, and the plan's future sessions adapt. Completed and started sessions are never rewritten.
+Eligible marked evidence can update mastery and future revision sessions. Replanning preserves started, completed, moved, skipped and missed sessions.
+
+## Empathy and learner control
+
+The planner uses the student’s available minutes, rest days and exam dates. Students can skip the diagnostic, confirm or edit suggested topics, move sessions, or choose Free Study. Estimated mastery shows evidence confidence, including when a topic is unassessed. Constructive feedback gives students something to revisit. XP and streaks track activity separately, and streaks can still create pressure.
+
+Personal AI requests can send selected source excerpts and task-specific context to Fireworks. Review gates, source membership checks, rubric validation, quotas and cooldowns help control these requests. Owner-scoped database access and private Storage protect learners’ workspaces. Generated content and marks still require review. [Responsible AI and verification](docs/submission/RESPONSIBLE_AI.md)
+
+## Recommended judge walkthrough
+
+Open the [public demo](https://studyspace-beta-lovat.vercel.app/demo), which needs no account. Check Maya’s calendar, complete an objective Mathematics quiz and inspect the resulting evidence and plan. Try moving a session or opening Free Study. The demo uses sample materials and history with working rules. Its simulated self-assessment does not contribute to mastery. [Walkthrough and alternative scenarios](docs/submission/USER_SCENARIOS.md)
 
 ## Architecture at a glance
 
@@ -87,6 +102,12 @@ flowchart TB
 ```
 
 Details: [architecture and algorithms](docs/ARCHITECTURE.md).
+
+## Market and team
+
+The initial market is Malaysian SPM learners. The approved model starts with 420,879 registered 2026 candidates, assumes 63,132 serviceable learners and models 1,000 paid learners in year three. Proposed options are capped free study, an RM15/month family upgrade and RM90 per institutional seat per year. The year-three scenario remains below break-even after modelled labour. [Assumptions, competitors, Business Model Canvas and expansion](docs/submission/BUSINESS_PLAN.md)
+
+Yee Zhi handles Product & engineering. The presentation lists Kie-Ran for Business & strategy, Kay Lee for UX & storytelling, and Khaira for Responsible AI & QA. [Team responsibilities](docs/submission/TEAM.md) · [AI use log](docs/submission/AI_USE_LOG.md) · [Media credits](docs/submission/MEDIA_CREDITS.md)
 
 | Technology | Role |
 | --- | --- |
@@ -117,6 +138,7 @@ Personal accounts need a Supabase project and environment variables. See the [se
 | Guide | Contents |
 | --- | --- |
 | [Demo guide](docs/DEMO_GUIDE.md) | A 2–3 minute walkthrough for judges, plus a detailed tour |
+| [Phase 3 submission](docs/submission/README.md) | Submission assets, judge walkthrough, business plan, safeguards, team and sources |
 | [User guide](docs/USER_GUIDE.md) | Using Studyspace from first visit to revision |
 | [Setup](docs/SETUP.md) | Local development, Supabase, migrations and tests |
 | [Deployment](docs/DEPLOYMENT.md) | Production configuration, checks and remaining manual steps |

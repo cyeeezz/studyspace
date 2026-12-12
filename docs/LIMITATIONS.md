@@ -6,7 +6,7 @@ Studyspace is a hackathon MVP. This page lists what it does not yet do, honestly
 
 None in the application code. Before a public release:
 
-- Supabase's default email sender limits recipients and volume. Public registration needs custom SMTP.
+- Earlier Preview registration with custom SMTP was developer-reported. Current registration and recovery email delivery remain unconfirmed after a Brevo sending restriction and account review. See [deployment status](DEPLOYMENT.md). The public demo needs no account.
 
 ## Accepted MVP limitations
 
