@@ -14,6 +14,7 @@ let rejectPersonalWrites = false;
 let emailLimitRequests = 0;
 let failMaterialDownload = false;
 const materialObjects = new Map<string, Buffer>();
+const tourProfiles = new Map<string, { display_name: string; timezone: string; appearance: string; onboarding_step: number }>();
 const accounts = [
   { id: '68a9f953-466d-420f-ac99-dd4496631221', email: 'first@example.test' },
   { id: '10f5f5a7-ef32-465c-b90b-b654eb8143cc', email: 'second@example.test' },
@@ -80,6 +81,11 @@ const provider = createServer(async (request, response) => {
   }
   const payload = JSON.parse(raw || '{}');
   if (path.startsWith('/rest/v1/')) {
+    const tourProfile = identity && tourProfiles.get(identity.id);
+    if (path === '/rest/v1/profiles' && tourProfile) {
+      if (request.method === 'PATCH') Object.assign(tourProfile, payload);
+      return reply(200, [tourProfile]);
+    }
     if (path === '/rest/v1/topic_analysis_runs' && analysisHistoryError) {
       return reply(analysisHistoryError === '42501' ? 403 : 404, { code: analysisHistoryError, message: 'Private fixture database detail' });
     }
@@ -187,6 +193,41 @@ test.describe('account flows with a local Auth API fixture', () => {
     await expect.poll(async () => (await fetch(app + '/welcome').catch(() => null))?.status, { timeout: 25_000 }).toBe(200);
   });
   test.afterAll(() => { server?.kill(); provider.close(); });
+
+  test('personal tour waits for setup and remembers each account separately from the demo', async ({ page }) => {
+    for (const [index, account] of accounts.entries()) {
+      tourProfiles.set(account.id, { display_name: 'Test learner', timezone: 'UTC', appearance: 'light', onboarding_step: index === 0 ? 7 : 8 });
+    }
+    const login = async (email: string) => {
+      await page.goto(app + '/login');
+      await page.getByLabel('Email address').fill(email);
+      await page.getByLabel('Password', { exact: true }).fill('password-test');
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    };
+    const tour = page.getByRole('region', { name: 'Bring your materials' });
+    try {
+      await page.goto(app + '/demo');
+      await tour.getByRole('button', { name: 'Skip tour' }).click();
+      await login(accounts[0].email);
+      await expect(page).toHaveURL(/\/account\/onboarding/);
+      await expect(tour).toHaveCount(0);
+      await page.getByRole('button', { name: 'Enter Studyspace' }).click();
+      await expect(tour).toBeVisible();
+      await tour.getByRole('button', { name: 'Skip tour' }).click();
+      await page.goto(app + '/account/profile');
+      await page.getByRole('button', { name: 'Sign out' }).click();
+      await login(accounts[1].email);
+      await expect(tour).toBeVisible();
+      await tour.getByRole('button', { name: 'Skip tour' }).click();
+      await page.goto(app + '/account/profile');
+      await page.getByRole('button', { name: 'Sign out' }).click();
+      await login(accounts[0].email);
+      await expect(page.getByRole('button', { name: 'Start product tour' })).toBeVisible();
+      await expect(tour).toHaveCount(0);
+    } finally {
+      tourProfiles.clear();
+    }
+  });
 
   test('validates, registers and safely confirms a test account', async ({ page }) => {
     await page.goto(app + '/register');
