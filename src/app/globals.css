@@ -56,13 +56,16 @@ a { text-decoration: none; }
 .tour-anchor { position: fixed; width: min(310px, calc(100vw - 20px)); pointer-events: auto; }
 .tour-anchor[data-compact] { max-height: calc(100dvh - 20px); overflow-y: auto; }
 dialog .tour-layer { position: fixed; inset: 0; z-index: 1; overflow: visible; }
-.card.product-tour { position: relative; padding: 12px; border: 1px solid var(--accent-ink); box-shadow: var(--floating-shadow); border-radius: 14px; }
+.card.product-tour, .card.tour-menu, .card.tour-welcome { position: relative; padding: 12px; background: #fffcf8; color: #17233a; border: 1px solid #a94025; box-shadow: 0 10px 30px #17233a33; border-radius: 14px; backdrop-filter: none; opacity: 1; }
+body:has(.workspace[data-theme="dark"]) .card.product-tour, body:has(.workspace[data-theme="dark"]) .card.tour-menu, body:has(.workspace[data-theme="dark"]) .card.tour-welcome { background: #24242b; color: #f5f5f7; }
+.product-tour h2, .tour-menu h2, .tour-welcome h2 { color: inherit; }
+.tour-welcome { position: fixed !important; z-index: 60; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(390px, calc(100vw - 24px)); }
 .product-tour h2 { font-size: 1.08rem; }
 .product-tour p { margin: 7px 0 10px; font-size: .88rem; line-height: 1.45; }
 .product-tour .button { min-height: 36px; padding: 6px 12px; }
 .product-tour .text-link, .tour-menu .text-link { padding: 4px 0; border: 0; background: none; min-height: 32px; cursor: pointer; }
 .product-tour .tour-skip-all { font-size: .75rem; display: block; margin: 4px auto -5px; }
-.tour-spotlight { position: fixed; border: 2px solid var(--accent-ink); border-radius: 8px; box-shadow: 0 0 0 9999px rgb(23 35 58 / 16%); pointer-events: none; }
+.tour-spotlight { position: fixed; border: 2px solid var(--accent-ink); border-radius: 8px; pointer-events: none; }
 .tour-arrow { position: absolute; width: 10px; height: 10px; background: var(--surface); border: solid var(--accent-ink); border-width: 0 1px 1px 0; pointer-events: none; }
 .tour-anchor[data-side="bottom"] .tour-arrow { top: -4px; left: var(--tour-arrow); transform: translateX(-50%) rotate(225deg); }
 .tour-anchor[data-side="top"] .tour-arrow { bottom: -4px; left: var(--tour-arrow); transform: translateX(-50%) rotate(45deg); }

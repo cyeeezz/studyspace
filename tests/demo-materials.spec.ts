@@ -5,7 +5,7 @@ test('demo Materials previews authored content without submitting a private uplo
   page.on('request', request => { if (request.url().includes('/account/materials/api')) materialRequests.push(request.url()); });
   await page.goto('/subjects');
   await expect(page.locator('.workspace')).toHaveAttribute('data-ready', 'true');
-  await page.getByRole('button', { name: 'Skip all tours', exact: true }).click();
+  await page.getByRole('button', { name: 'Skip walkthrough' }).click();
   await page.getByRole('button', { name: 'Materials', exact: true }).click();
   await page.getByRole('button', { name: 'View sample', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('Sample source text');
@@ -23,7 +23,7 @@ test('demo topic review confirms seeded suggestions locally and keeps the intera
   page.on('request', request => { if (request.url().includes('/account/materials/analysis')) analysisRequests.push(request.url()); });
   await page.goto('/subjects');
   await expect(page.locator('.workspace')).toHaveAttribute('data-ready', 'true');
-  await page.getByRole('button', { name: 'Skip all tours', exact: true }).click();
+  await page.getByRole('button', { name: 'Skip walkthrough' }).click();
   await page.getByRole('button', { name: 'Materials', exact: true }).click();
   await page.getByRole('button', { name: 'Review sample topics' }).click();
   await expect(page.getByText('2 suggested topics from 1 document')).toBeVisible();

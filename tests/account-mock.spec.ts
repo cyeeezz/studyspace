@@ -210,20 +210,23 @@ test.describe('account flows with a local Auth API fixture', () => {
     const tour = page.locator('.product-tour');
     try {
       await page.goto(app + '/demo');
-      await tour.getByRole('button', { name: 'Skip all tours' }).click();
+      await page.getByRole('button', { name: 'Skip walkthrough' }).click();
       await login(accounts[0].email);
       await expect(page).toHaveURL(/\/account\/onboarding/);
       await expect(tour).toContainText('Setup · About you');
       await tour.getByRole('button', { name: 'Skip', exact: true }).click();
       // Leaving required setup does not remove help or bypass the actual setup validation.
       await page.goto(app + '/account?setup=later');
-      await expect(tour).toContainText('Home');
+      await expect(page.getByRole('region', { name: 'Studyspace walkthrough' })).toBeVisible();
+      await page.getByRole('button', { name: 'Skip walkthrough' }).click();
       await page.getByRole('button', { name: 'Tutorial help' }).click();
       await page.getByRole('button', { name: 'Restart current tour' }).click();
       await expect(tour).toBeVisible();
       await tour.getByRole('button', { name: 'Skip', exact: true }).click();
       tourProfiles.get(accounts[0].id)!.onboarding_step = 7;
       await page.goto(app + '/account/onboarding');
+      await page.getByRole('button', { name: 'Tutorial help' }).click();
+      await page.getByRole('button', { name: 'Restart current tour' }).click();
       await expect(tour).toContainText('Setup · Ready');
       await tour.getByRole('button', { name: 'Skip', exact: true }).click();
       await page.getByRole('button', { name: 'Enter Studyspace' }).click();
@@ -236,8 +239,8 @@ test.describe('account flows with a local Auth API fixture', () => {
       await page.goto(app + '/account/profile');
       await page.getByRole('button', { name: 'Sign out' }).click();
       await login(accounts[1].email);
-      await expect(tour).toBeVisible();
-      await tour.getByRole('button', { name: 'Skip all tours' }).click();
+      await expect(page.getByRole('region', { name: 'Studyspace walkthrough' })).toBeVisible();
+      await page.getByRole('button', { name: 'Skip walkthrough' }).click();
       await page.goto(app + '/account/profile');
       await page.getByRole('button', { name: 'Sign out' }).click();
       await login(accounts[0].email);
@@ -258,12 +261,18 @@ test.describe('account flows with a local Auth API fixture', () => {
       await expect(page.locator('.product-tour')).toContainText('Setup · Ready');
       await page.locator('.product-tour').getByRole('button', { name: 'Skip', exact: true }).click();
       await page.getByRole('button', { name: 'Enter Studyspace' }).click();
-      await expect(page.locator('.product-tour')).toContainText('Home');
+      await expect(page.getByRole('region', { name: 'Studyspace walkthrough' })).toBeVisible();
+      await page.getByRole('button', { name: 'Skip walkthrough' }).click();
       populatedTourAccount = accounts[0].id;
       await page.goto(app + '/account/subjects');
+      await page.getByRole('button', { name: 'Tutorial help' }).click();
+      await page.getByRole('button', { name: 'Restart current tour' }).click();
       await expect(page.locator('.product-tour')).toContainText('Build your workspace');
       await expect(page.getByText('Fixture Biology', { exact: true }).first()).toBeVisible();
       await page.getByRole('link', { name: 'Materials', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Browse files' })).toBeVisible();
+      await page.getByRole('button', { name: 'Tutorial help' }).click();
+      await page.getByRole('button', { name: 'Restart current tour' }).click();
       await expect(page.locator('.product-tour')).toContainText('Bring readable materials');
       await expect(page.locator('.product-tour')).not.toContainText('filenames only');
       await page.getByRole('button', { name: 'Paste text', exact: true }).click();
@@ -272,6 +281,9 @@ test.describe('account flows with a local Auth API fixture', () => {
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
       await page.getByRole('link', { name: 'Knowledge Map', exact: true }).click();
+      await expect(page.locator('.graph-legend')).toBeVisible();
+      await page.getByRole('button', { name: 'Tutorial help' }).click();
+      await page.getByRole('button', { name: 'Restart current tour' }).click();
       await expect(page.locator('.product-tour')).toContainText('Knowledge map');
     } finally { populatedTourAccount = ''; tourProfiles.clear(); }
   });

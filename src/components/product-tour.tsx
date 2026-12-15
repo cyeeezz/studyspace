@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { featureTours, readTourPreferences, tourKey, type TourPreferences, type TourStep } from '@/lib/product-tours';
+import { walkthrough } from '@/lib/product-walkthrough';
 
 const changed = 'studyspace-tour-preference';
 function subscribe(listener: () => void) {
@@ -67,15 +68,24 @@ export function ProductTour({ scope, personal, path }: { scope: string; personal
   const [context, setContext] = useState<Context>();
   const [helpOpen, setHelpOpen] = useState(false);
   const [manual, setManual] = useState<string>();
+  const [walkManual, setWalkManual] = useState(false);
+  const [walkTarget, setWalkTarget] = useState<HTMLElement>();
   const help = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const focusNext = useRef(false);
   const requested = useRef<string | undefined>(undefined);
   const contextTour = featureTours.find(tour => tour.id === context?.id);
   const saved = context && preferences.tours[context.id];
-  const enabled = !helpOpen && (manual === context?.id || (!preferences.all && raw !== 'loading' && raw !== 'unavailable' && (!saved || saved.status === 'active')));
+  const inSetup = personal && path.endsWith('/onboarding');
+  const walk = preferences.walkthrough;
+  const walkIndex = Math.min(walk?.index ?? 0, walkthrough.length - 1);
+  const walkStep = walkthrough[walkIndex];
+  const walkActive = !inSetup && !helpOpen && (walkManual || (raw !== 'loading' && raw !== 'unavailable' && !walk && !preferences.all) || walk?.status === 'active');
+  const enabled = !walkActive && !helpOpen && (manual === context?.id || (manual && context?.host.matches('dialog')) || (inSetup && !preferences.all && raw !== 'loading' && raw !== 'unavailable' && (!saved || saved.status === 'active')));
   const index = Math.max(0, context?.found.findIndex(item => item.step.id === saved?.step) ?? 0);
   const current = enabled ? context?.found[index] : undefined;
+
+  const walkRoute = useCallback((route: string) => personal ? (route === '/demo' ? '/account' : '/account' + route) : route, [personal]);
 
   const persist = useCallback((update: (value: TourPreferences) => TourPreferences) => {
     let source = memory.current;
@@ -85,6 +95,55 @@ export function ProductTour({ scope, personal, path }: { scope: string; personal
     try { localStorage.setItem(key, value); } catch { /* Never affect workspace persistence. */ }
     window.dispatchEvent(new Event(changed));
   }, [key]);
+  const walkSet = useCallback((status: 'active' | 'complete' | 'skipped', next: number) => {
+    persist(value => ({ ...value, walkthrough: { status, index: next }, all: status !== 'active' || value.all }));
+  }, [persist]);
+
+  useEffect(() => {
+    if (!walkActive) return;
+    let wait: ReturnType<typeof setTimeout>;
+    const locate = () => {
+      const modal = Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]')).at(-1);
+      const root = modal ?? document.body;
+      const target = targetFor(walkStep, root);
+      setWalkTarget(previous => previous === target ? previous : target);
+    };
+    const observer = new MutationObserver(() => { clearTimeout(wait); wait = setTimeout(locate, 80); });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'aria-pressed', 'aria-current', 'data-ready'] });
+    locate();
+    return () => { observer.disconnect(); clearTimeout(wait); };
+  }, [walkActive, walkIndex, walkStep, path]);
+
+
+  const walkMove = useCallback((next: number) => {
+    if (next >= walkthrough.length) { walkSet('complete', walkthrough.length - 1); setWalkManual(false); router.push(walkRoute('/demo')); return; }
+    const bounded = Math.max(0, next);
+    if (walkStep.id === 'date' && bounded > walkIndex) document.querySelector<HTMLButtonElement>('dialog[open] [aria-label="Close dialog"]')?.click();
+    walkSet('active', bounded);
+    const destination = walkRoute(walkthrough[bounded].route);
+    if (path !== destination) router.push(destination);
+  }, [path, router, walkRoute, walkSet, walkStep.id, walkIndex]);
+  useEffect(() => {
+    if (!walkActive || walkTarget || !walkStep.optional) return;
+    const timeout = window.setTimeout(() => walkMove(walkIndex + 1), 1200);
+    return () => window.clearTimeout(timeout);
+  }, [walkActive, walkTarget, walkStep, walkIndex, walkMove]);
+
+  useEffect(() => {
+    if (!walkActive || !walkTarget || !walkStep.advance) return;
+    const clicked = () => {
+      window.setTimeout(() => {
+        if (walkStep.id === 'reveal' && walkTarget.getAttribute('aria-pressed') !== 'true') return;
+        if (walkStep.id === 'session' && !walkTarget.parentElement?.hasAttribute('open')) return;
+        if (walkStep.id === 'move' && !document.querySelector('dialog[open] input[name="date"]')) return;
+        if (walkStep.id === 'materials' && !document.querySelector('.files, .materials-drop')) return;
+        if (walkStep.id === 'map-tab' && !document.querySelector('.graph-legend')) return;
+        walkMove(walkIndex + 1);
+      }, 180);
+    };
+    walkTarget.addEventListener('click', clicked);
+    return () => walkTarget.removeEventListener('click', clicked);
+  }, [walkActive, walkTarget, walkStep, walkIndex, walkMove]);
 
   // Observe hydrated controls and client-side tabs as well as URL changes. Never click or submit targets.
   useEffect(() => {
@@ -136,15 +195,15 @@ export function ProductTour({ scope, personal, path }: { scope: string; personal
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      if (helpOpen || current) {
+      if (helpOpen || current || walkActive) {
         // Dismiss guidance first; a second Escape can close the application dialog.
         event.preventDefault(); event.stopPropagation();
-        if (helpOpen) { setHelpOpen(false); help.current?.focus(); } else finish();
+        if (helpOpen) { setHelpOpen(false); help.current?.focus(); } else if (walkActive) { walkSet('skipped', walkIndex); setWalkManual(false); } else finish();
       }
     };
     window.addEventListener('keydown', escape, true);
     return () => window.removeEventListener('keydown', escape, true);
-  }, [current, finish, helpOpen]);
+  }, [current, finish, helpOpen, walkActive, walkIndex, walkSet]);
 
   function go(direction: number) {
     if (!context) return;
@@ -183,12 +242,23 @@ export function ProductTour({ scope, personal, path }: { scope: string; personal
     }
   }
 
+  function startWalk(resume = false) {
+    const next = resume && walk?.status === 'active' ? walkIndex : 0;
+    setWalkManual(true); setHelpOpen(false); walkMove(next);
+  }
+  function currentContext() {
+    const root = document.querySelector('dialog[open]') ?? document.getElementById('main');
+    return root ? contextId(path, root, readTourPreferences(raw)) : context?.id ?? '';
+  }
+
   return <>
     <button ref={help} type="button" className="icon-button tour-help" aria-label="Tutorial help" title="Tutorial help" aria-expanded={helpOpen} onClick={() => setHelpOpen(value => !value)}><CircleHelp size={18} aria-hidden="true" /></button>
     {context && helpOpen && createPortal(<section data-tour-ui className="card tour-menu" role="region" aria-label="Tutorial help">
       <div className="row spread"><h2>Learn at your pace</h2><button className="icon-button" aria-label="Close tutorial help" onClick={() => { setHelpOpen(false); help.current?.focus(); }}><X size={18} /></button></div>
-      {contextTour && <div className="row wrap"><button className="button" onClick={() => start(contextTour.id)}>Restart current tour</button>
-        {saved?.status === 'active' && <button className="button" onClick={() => start(contextTour.id, true)}>Resume tour</button>}</div>}
+      <div className="row wrap"><button className="button primary" onClick={() => startWalk()}>Start complete walkthrough</button>
+        {walk?.status === 'active' && <button className="button" onClick={() => startWalk(true)}>Resume walkthrough</button>}</div>
+      {contextTour && <div className="row wrap"><button className="button" onClick={() => start(currentContext())}>Restart current tour</button>
+        {saved?.status === 'active' && <button className="button" onClick={() => start(currentContext(), true)}>Resume tour</button>}</div>}
       <p>Short tours appear as you open features. Choose a page, then open its controls for more guidance.</p>
       <div className="tour-menu-list">{featureTours.filter(tour => ['setup-1', 'home', 'subjects', 'materials', 'study', 'map', 'calendar', 'profile'].includes(tour.id) && (personal || tour.family !== 'Setup')).map(tour =>
         <button type="button" className="button" key={tour.id} onClick={() => start(tour.id)}>{tour.name}</button>)}</div>
@@ -196,6 +266,23 @@ export function ProductTour({ scope, personal, path }: { scope: string; personal
       <details><summary>Reset tutorial preferences</summary><p>This resets guidance for this workspace only. Your study data stays saved.</p>
         <button className="button" onClick={() => { persist(() => ({ tours: {} })); setHelpOpen(false); setManual(context.id); }}>Reset tutorials only</button></details>
     </section>, context.host)}
+    {walkActive && walkStep.id === 'welcome' && createPortal(<section data-tour-ui className="card tour-welcome" role="region" aria-label="Studyspace walkthrough">
+      <small>Walkthrough · 1 of {walkthrough.length}</small><h2>Welcome to Studyspace</h2><p>Explore materials, practise, understand progress and shape a plan that fits you.</p>
+      <div className="row spread"><button className="button" onClick={() => { walkSet('skipped', 0); setWalkManual(false); }}>Skip walkthrough</button><button className="button primary" onClick={() => walkMove(1)}>Start</button></div>
+    </section>, document.querySelector('.workspace') ?? document.body)}
+    {walkActive && walkStep.id !== 'welcome' && walkTarget && <AnchoredTip key={`walk:${walkIndex}`} target={walkTarget} host={walkTarget.closest('dialog') ?? document.querySelector('.workspace') ?? document.body}>
+      <section data-tour-ui className="card product-tour" role="region" aria-label="Studyspace walkthrough step">
+        <div className="row spread"><small>{walkStep.section} · {walkIndex + 1} of {walkthrough.length}</small><button className="text-link" onClick={() => { walkSet('skipped', walkIndex); setWalkManual(false); }}>Exit</button></div>
+        <h2>{walkStep.title}</h2><p>{walkStep.text}</p>
+        <div className="row spread"><button className="button" onClick={() => walkMove(walkIndex - 1)}>Back</button><button className="button primary" onClick={() => walkMove(walkIndex + 1)}>{walkIndex === walkthrough.length - 1 ? 'Finish' : 'Next'}</button></div>
+        <button className="text-link tour-skip-all" onClick={() => walkMove(walkthrough.findIndex((item, i) => i > walkIndex && item.section !== walkStep.section) < 0 ? walkthrough.length : walkthrough.findIndex((item, i) => i > walkIndex && item.section !== walkStep.section))}>Skip section</button>
+      </section>
+    </AnchoredTip>}
+    {walkActive && walkStep.id !== 'welcome' && !walkTarget && createPortal(<section data-tour-ui className="card tour-welcome" role="region" aria-label="Studyspace walkthrough step">
+      <small>{walkStep.section} · {walkIndex + 1} of {walkthrough.length}</small><h2>{walkStep.title}</h2><p>This control is unavailable here. Continue to the next part of the workspace.</p>
+      <div className="row spread"><button className="button" onClick={() => walkMove(walkIndex - 1)}>Back</button><button className="button primary" onClick={() => walkMove(walkIndex + 1)}>Next</button></div>
+      <button className="text-link" onClick={() => { walkSet('skipped', walkIndex); setWalkManual(false); }}>Exit walkthrough</button>
+    </section>, document.querySelector('.workspace') ?? document.body)}
     {current && context && contextTour && context.route === path && <AnchoredTip key={`${context.id}:${current.step.id}`} target={current.target} host={context.host}>
       <section data-tour-ui className="card product-tour" role="region" aria-labelledby="tour-title">
         <div className="row spread"><small>{contextTour.name} · {index + 1} of {context.found.length}</small><button type="button" className="text-link" onClick={() => finish()}>Skip</button></div>

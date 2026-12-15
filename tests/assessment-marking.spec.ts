@@ -8,7 +8,7 @@ test('demo written answers show simulated, persisted marking feedback without co
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/study?subject=biology&topic=biology-1&activity=quiz');
   await expect(page.locator('.workspace')).toHaveAttribute('data-ready', 'true');
-  await page.getByRole('button', { name: 'Skip all tours', exact: true }).click();
+  await page.getByRole('button', { name: 'Skip walkthrough' }).click();
   await page.getByRole('button', { name: 'Configure quiz' }).click();
   for (const label of ['Multiple choice', 'Multiple select', 'True or false', 'Fill in the blank', 'Long answer', 'Structured question', 'Numerical answer']) {
     await page.getByRole('checkbox', { name: label, exact: true }).uncheck();
