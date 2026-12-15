@@ -15,6 +15,7 @@ let emailLimitRequests = 0;
 let failMaterialDownload = false;
 const materialObjects = new Map<string, Buffer>();
 const tourProfiles = new Map<string, { display_name: string; timezone: string; appearance: string; onboarding_step: number }>();
+let populatedTourAccount = '';
 const accounts = [
   { id: '68a9f953-466d-420f-ac99-dd4496631221', email: 'first@example.test' },
   { id: '10f5f5a7-ef32-465c-b90b-b654eb8143cc', email: 'second@example.test' },
@@ -86,6 +87,8 @@ const provider = createServer(async (request, response) => {
       if (request.method === 'PATCH') Object.assign(tourProfile, payload);
       return reply(200, [tourProfile]);
     }
+    if (identity?.id === populatedTourAccount && path === '/rest/v1/subjects') return reply(200, [{ id: 'a323a3ca-cd17-4cfe-8e74-2c77e0919461', name: 'Fixture Biology', colour: 'blue' }]);
+    if (identity?.id === populatedTourAccount && path === '/rest/v1/topics') return reply(200, [{ id: 'd558912c-d3cb-47fc-9f15-d9f48272c7a5', subject_id: 'a323a3ca-cd17-4cfe-8e74-2c77e0919461', title: 'Fixture cells', summary: '', objectives: '', parent_id: null, difficulty: 'medium', position_x: null, position_y: null }]);
     if (path === '/rest/v1/topic_analysis_runs' && analysisHistoryError) {
       return reply(analysisHistoryError === '42501' ? 403 : 404, { code: analysisHistoryError, message: 'Private fixture database detail' });
     }
@@ -194,9 +197,9 @@ test.describe('account flows with a local Auth API fixture', () => {
   });
   test.afterAll(() => { server?.kill(); provider.close(); });
 
-  test('personal tour waits for setup and remembers each account separately from the demo', async ({ page }) => {
+  test('contextual personal tours support incomplete setup, completion and independent accounts', async ({ page }) => {
     for (const [index, account] of accounts.entries()) {
-      tourProfiles.set(account.id, { display_name: 'Test learner', timezone: 'UTC', appearance: 'light', onboarding_step: index === 0 ? 7 : 8 });
+      tourProfiles.set(account.id, { display_name: 'Test learner', timezone: 'UTC', appearance: 'light', onboarding_step: index === 0 ? 0 : 8 });
     }
     const login = async (email: string) => {
       await page.goto(app + '/login');
@@ -204,29 +207,73 @@ test.describe('account flows with a local Auth API fixture', () => {
       await page.getByLabel('Password', { exact: true }).fill('password-test');
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     };
-    const tour = page.getByRole('region', { name: 'Bring your materials' });
+    const tour = page.locator('.product-tour');
     try {
       await page.goto(app + '/demo');
-      await tour.getByRole('button', { name: 'Skip tour' }).click();
+      await tour.getByRole('button', { name: 'Skip all tours' }).click();
       await login(accounts[0].email);
       await expect(page).toHaveURL(/\/account\/onboarding/);
-      await expect(tour).toHaveCount(0);
-      await page.getByRole('button', { name: 'Enter Studyspace' }).click();
+      await expect(tour).toContainText('Setup · About you');
+      await tour.getByRole('button', { name: 'Skip', exact: true }).click();
+      // Leaving required setup does not remove help or bypass the actual setup validation.
+      await page.goto(app + '/account?setup=later');
+      await expect(tour).toContainText('Home');
+      await page.getByRole('button', { name: 'Tutorial help' }).click();
+      await page.getByRole('button', { name: 'Restart current tour' }).click();
       await expect(tour).toBeVisible();
-      await tour.getByRole('button', { name: 'Skip tour' }).click();
+      await tour.getByRole('button', { name: 'Skip', exact: true }).click();
+      tourProfiles.get(accounts[0].id)!.onboarding_step = 7;
+      await page.goto(app + '/account/onboarding');
+      await expect(tour).toContainText('Setup · Ready');
+      await tour.getByRole('button', { name: 'Skip', exact: true }).click();
+      await page.getByRole('button', { name: 'Enter Studyspace' }).click();
+      await expect(page).toHaveURL(app + '/account');
+      await expect(tour).toHaveCount(0);
+      await page.getByRole('button', { name: 'Tutorial help' }).click();
+      await page.getByRole('button', { name: 'Restart current tour' }).click();
+      await expect(tour).toContainText('Home');
+      await tour.getByRole('button', { name: 'Skip all tours' }).click();
       await page.goto(app + '/account/profile');
       await page.getByRole('button', { name: 'Sign out' }).click();
       await login(accounts[1].email);
       await expect(tour).toBeVisible();
-      await tour.getByRole('button', { name: 'Skip tour' }).click();
+      await tour.getByRole('button', { name: 'Skip all tours' }).click();
       await page.goto(app + '/account/profile');
       await page.getByRole('button', { name: 'Sign out' }).click();
       await login(accounts[0].email);
-      await expect(page.getByRole('button', { name: 'Start product tour' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Tutorial help' })).toBeVisible();
       await expect(tour).toHaveCount(0);
     } finally {
       tourProfiles.clear();
     }
+  });
+
+  test('contextual tours activate Home after setup and guide populated personal Materials without requests', async ({ page }) => {
+    tourProfiles.set(accounts[0].id, { display_name: 'Test learner', timezone: 'UTC', appearance: 'light', onboarding_step: 7 });
+    try {
+      await page.goto(app + '/login');
+      await page.getByLabel('Email address').fill(accounts[0].email);
+      await page.getByLabel('Password', { exact: true }).fill('password-test');
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await expect(page.locator('.product-tour')).toContainText('Setup · Ready');
+      await page.locator('.product-tour').getByRole('button', { name: 'Skip', exact: true }).click();
+      await page.getByRole('button', { name: 'Enter Studyspace' }).click();
+      await expect(page.locator('.product-tour')).toContainText('Home');
+      populatedTourAccount = accounts[0].id;
+      await page.goto(app + '/account/subjects');
+      await expect(page.locator('.product-tour')).toContainText('Build your workspace');
+      await expect(page.getByText('Fixture Biology', { exact: true }).first()).toBeVisible();
+      await page.getByRole('link', { name: 'Materials', exact: true }).click();
+      await expect(page.locator('.product-tour')).toContainText('Bring readable materials');
+      await expect(page.locator('.product-tour')).not.toContainText('filenames only');
+      await page.getByRole('button', { name: 'Paste text', exact: true }).click();
+      await expect(page.locator('dialog .product-tour')).toContainText('Name this material');
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await page.getByRole('link', { name: 'Knowledge Map', exact: true }).click();
+      await expect(page.locator('.product-tour')).toContainText('Knowledge map');
+    } finally { populatedTourAccount = ''; tourProfiles.clear(); }
   });
 
   test('validates, registers and safely confirms a test account', async ({ page }) => {

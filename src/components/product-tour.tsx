@@ -1,119 +1,265 @@
 'use client';
 
-import { CircleHelp } from 'lucide-react';
+import { CircleHelp, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
+import { featureTours, readTourPreferences, tourKey, type TourPreferences, type TourStep } from '@/lib/product-tours';
 
-const preferenceChanged = 'studyspace-tour-preference';
-const steps = [
-  { title: 'Bring your materials', path: '/subjects', nav: 'Subjects', tab: 'Materials',
-    text: 'Studyspace helps turn your materials and practice into a manageable revision plan. Open Subjects to organise topics and exams, then choose Materials.' },
-  { title: 'Find your next session', path: '/demo', nav: 'Home', target: '.study-spotlight',
-    text: 'Home explains why a session is worth doing next. Recommendations use available study time and, when available, exam dates and evidence from practice.' },
-  { title: 'Practise your way', path: '/study', nav: 'Study', target: '[aria-label="Study mode"]',
-    text: 'Review notes, recall with flashcards or check your understanding with quizzes. Follow the plan in Guided study or choose your own topic in Free study.' },
-  { title: 'Understand your progress', path: '/subjects', nav: 'Subjects', tab: 'Knowledge Map',
-    text: 'Open Knowledge Map to see how topics connect. Estimated mastery uses eligible marked practice. Topics without evidence stay unassessed.' },
-  { title: 'Make the plan yours', path: '/calendar', nav: 'Calendar', target: '#main h1',
-    text: 'Calendar shows your study sessions and exams. The plan works around available minutes and rest days, and you can move sessions when plans change.' },
-];
-
+const changed = 'studyspace-tour-preference';
 function subscribe(listener: () => void) {
   window.addEventListener('storage', listener);
-  window.addEventListener(preferenceChanged, listener);
-  return () => {
-    window.removeEventListener('storage', listener);
-    window.removeEventListener(preferenceChanged, listener);
-  };
+  window.addEventListener(changed, listener);
+  return () => { window.removeEventListener('storage', listener); window.removeEventListener(changed, listener); };
+}
+function visible(element: HTMLElement) {
+  return element.checkVisibility({ checkVisibilityCSS: true }) && !!element.getClientRects().length && !element.matches(':disabled, [aria-disabled="true"]');
+}
+function targetFor(step: TourStep, root: Element) {
+  return Array.from(root.querySelectorAll<HTMLElement>(step.selector)).find(element =>
+    !element.closest('[data-tour-ui]') && visible(element) && (!step.match || new RegExp(step.match, 'i').test(element.textContent?.trim() ?? '')));
+}
+type Found = { step: TourStep; target: HTMLElement };
+type Context = { id: string; found: Found[]; host: HTMLElement; route: string };
+
+function contextId(path: string, root: Element, preferences: TourPreferences): string {
+  const has = (selector: string) => Array.from(root.querySelectorAll<HTMLElement>(selector)).some(visible);
+  if (root.matches('dialog')) {
+    if (has('input[name="date"]')) return 'move';
+    if (has('.routine-days')) return 'routine';
+    if (has('textarea') && /paste/i.test(root.getAttribute('aria-label') ?? '')) return 'paste';
+    if (has('input[name="name"]')) return 'subject-form';
+    return ''; // Pause behind unknown modals, including destructive confirmations.
+  }
+  if (has('.topic-review')) return 'review';
+  if (has('.analysis-toggle[aria-expanded="true"]')) return 'analysis';
+  if (path.endsWith('/onboarding')) {
+    if (has('.materials-drop')) return 'materials';
+    return 'setup-' + (root.querySelector('[data-setup-stage]')?.getAttribute('data-setup-stage') ?? '1');
+  }
+  if (path.endsWith('/subjects')) {
+    if (has('.graph-legend')) return 'map';
+    if (has('.materials-drop, .upload')) return 'materials';
+    return 'subjects';
+  }
+  if (path.endsWith('/study')) {
+    if (has('.quiz-result-metrics, .quiz-feedback')) return 'feedback';
+    if (!preferences.tours.study || preferences.tours.study.status === 'active') return 'study';
+    if (has('.flashcard')) return 'flashcards';
+    if (has('.answers, .quiz-number, .activity-content textarea')) return 'quiz';
+    if (has('.notes-body, .notes-content, .compiled-notes')) return 'notes';
+    return 'study';
+  }
+  if (path.endsWith('/calendar')) return has('.task[open]') ? 'session' : 'calendar';
+  if (path.endsWith('/profile')) return 'profile';
+  if (path === '/demo' || path === '/account') return 'home';
+  return '';
 }
 
 export function ProductTour({ scope, personal, path }: { scope: string; personal: boolean; path: string }) {
   const router = useRouter();
-  const key = `studyspace:tour:v1:${scope}`;
-  const preference = useSyncExternalStore(subscribe, () => {
-    try { return localStorage.getItem(key) ?? 'new'; } catch { return 'unavailable'; }
+  const key = tourKey(scope);
+  const memory = useRef<string | null>(null);
+  const raw = useSyncExternalStore(subscribe, () => {
+    try { return localStorage.getItem(key) ?? memory.current ?? '{}'; } catch { return memory.current ?? 'unavailable'; }
   }, () => 'loading');
-  const [position, setPosition] = useState<number | null>(null);
-  const [dockTarget, setDockTarget] = useState(true);
-  const activeIndex = position ?? (preference === 'new' ? 0 : -1);
-  const step = steps[activeIndex];
-  const destination = step && (personal ? (step.path === '/demo' ? '/account' : '/account' + step.path) : step.path);
-  const title = useRef<HTMLHeadingElement>(null);
+  const preferences = readTourPreferences(raw);
+  const [context, setContext] = useState<Context>();
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [manual, setManual] = useState<string>();
   const help = useRef<HTMLButtonElement>(null);
-  const movedFocus = useRef(false);
-  const dismiss = useCallback((result: 'dismissed' | 'complete') => {
-    setPosition(-1);
-    try {
-      localStorage.setItem(key, result);
-      window.dispatchEvent(new Event(preferenceChanged));
-    } catch { /* The manual tour still works when browser storage is unavailable. */ }
-    if (document.activeElement?.closest('.product-tour')) help.current?.focus();
-    movedFocus.current = false;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focusNext = useRef(false);
+  const requested = useRef<string | undefined>(undefined);
+  const contextTour = featureTours.find(tour => tour.id === context?.id);
+  const saved = context && preferences.tours[context.id];
+  const enabled = !helpOpen && (manual === context?.id || (!preferences.all && raw !== 'loading' && raw !== 'unavailable' && (!saved || saved.status === 'active')));
+  const index = Math.max(0, context?.found.findIndex(item => item.step.id === saved?.step) ?? 0);
+  const current = enabled ? context?.found[index] : undefined;
+
+  const persist = useCallback((update: (value: TourPreferences) => TourPreferences) => {
+    let source = memory.current;
+    try { source = localStorage.getItem(key) ?? source; } catch { /* Memory-only preferences still support dismissal. */ }
+    const value = JSON.stringify(update(readTourPreferences(source)));
+    memory.current = value;
+    try { localStorage.setItem(key, value); } catch { /* Never affect workspace persistence. */ }
+    window.dispatchEvent(new Event(changed));
   }, [key]);
 
+  // Observe hydrated controls and client-side tabs as well as URL changes. Never click or submit targets.
   useEffect(() => {
-    if (!step) return;
-    function onEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('dialog[open]')) dismiss('dismissed');
+    let timer: ReturnType<typeof setTimeout>;
+    const refresh = () => {
+      const main = document.getElementById('main');
+      if (!main || document.querySelector('.workspace[data-ready="false"]')) return;
+      const modal = Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]')).at(-1);
+      const root = modal ?? main;
+      const detected = contextId(path, root, readTourPreferences(raw));
+      let id = detected === 'subjects' && (manual === 'map-entry' || manual === 'materials-entry') ? manual : detected;
+      if (manual === 'map-entry' && detected === 'map') setManual('map');
+      if (manual === 'materials-entry' && detected === 'materials') setManual('materials');
+      if (requested.current) {
+        const wanted = featureTours.find(tour => tour.id === requested.current);
+        const local = path.replace(/^\/account/, '') || '/demo';
+        if (wanted?.route === local) {
+          // Help opens a relevant page. For demo tabs, guide the real tab instead of synthesising a click.
+          if (wanted.id === 'map' && detected === 'subjects') id = 'map-entry';
+          else if (wanted.id === 'materials' && detected === 'subjects') id = 'materials-entry';
+          else id = detected;
+          requested.current = undefined;
+          setManual(id);
+        }
+      }
+      const tour = featureTours.find(item => item.id === id);
+      const available = tour?.steps.flatMap(step => { const target = targetFor(step, root); return target ? [{ step, target }] : []; }) ?? [];
+      const found = id.endsWith('-entry') ? available.slice(0, 1) : available;
+      const host = modal ?? document.querySelector<HTMLElement>('.workspace');
+      if (!host) return;
+      setContext(previous => previous?.id === id && previous.host === host && previous.route === path && previous.found.length === found.length && previous.found.every((item, i) => item.target === found[i].target && item.step === found[i].step)
+        ? previous : { id, found, host, route: path });
+    };
+    const schedule = () => { clearTimeout(timer); timer = setTimeout(refresh, 80); };
+    const observer = new MutationObserver(records => {
+      if (records.some(record => !(record.target instanceof Element ? record.target : record.target.parentElement)?.closest('[data-tour-ui]'))) schedule();
+    });
+    observer.observe(document.body, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['open', 'aria-pressed', 'aria-current', 'disabled', 'data-ready', 'data-setup-stage'] });
+    schedule();
+    return () => { clearTimeout(timer); observer.disconnect(); };
+  }, [path, raw, manual]);
+
+  const finish = useCallback((all = false) => {
+    persist(value => ({ ...value, all: all || value.all, tours: { ...value.tours, ...(context && { [context.id]: { status: 'skipped', step: current?.step.id ?? '' } }) } }));
+    setManual(undefined);
+    if (document.activeElement?.closest('[data-tour-ui]')) help.current?.focus();
+  }, [context, current, persist]);
+
+  useEffect(() => {
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (helpOpen || current) {
+        // Dismiss guidance first; a second Escape can close the application dialog.
+        event.preventDefault(); event.stopPropagation();
+        if (helpOpen) { setHelpOpen(false); help.current?.focus(); } else finish();
+      }
+    };
+    window.addEventListener('keydown', escape, true);
+    return () => window.removeEventListener('keydown', escape, true);
+  }, [current, finish, helpOpen]);
+
+  function go(direction: number) {
+    if (!context) return;
+    const next = context.found[index + direction];
+    persist(value => ({ ...value, tours: { ...value.tours, [context.id]: { status: next ? 'active' : 'complete', step: next?.step.id ?? current?.step.id ?? '' } } }));
+    if (!next) { setManual(undefined); help.current?.focus(); }
+    else focusNext.current = true;
+  }
+
+  useEffect(() => {
+    if (!current) return;
+    if (focusNext.current) { heading.current?.focus({ preventScroll: true }); focusNext.current = false; }
+    const target = current.target;
+    const onClick = () => {
+      // Only navigation/disclosure steps opt in. Re-evaluate after the real UI action finishes.
+      if (current.step.advance) persist(value => {
+        const available = contextTour?.steps.filter(step => targetFor(step, context!.host.querySelector('#main') ?? context!.host)) ?? [];
+        const position = available.findIndex(step => step.id === current.step.id);
+        const next = available[position + 1];
+        return { ...value, tours: { ...value.tours, [context!.id]: { status: next ? 'active' : 'complete', step: next?.id ?? current.step.id } } };
+      });
+    };
+    const clicked = () => { if (current.step.advance) window.setTimeout(onClick, 160); };
+    target.addEventListener('click', clicked);
+    return () => target.removeEventListener('click', clicked);
+  }, [current, context, contextTour, persist]);
+
+  function start(id: string, resume = false) {
+    const tour = featureTours.find(item => item.id === id);
+    if (!tour) return;
+    persist(value => ({ ...value, tours: { ...value.tours, [id]: { status: 'active', step: resume ? value.tours[id]?.step ?? '' : '' } } }));
+    setHelpOpen(false); setManual(id); focusNext.current = true;
+    if (context?.id !== id) {
+      requested.current = id;
+      router.push(personal ? (tour.route === '/demo' ? '/account' : '/account' + tour.route) : tour.route);
     }
-    window.addEventListener('keydown', onEscape);
-    return () => window.removeEventListener('keydown', onEscape);
-  }, [step, dismiss]);
-
-  useEffect(() => {
-    if (!step) return;
-    let highlighted: HTMLElement | undefined;
-    const main = document.getElementById('main');
-    const highlight = () => {
-      const tab = step.tab && Array.from(main?.querySelectorAll<HTMLElement>('[aria-label="Subject view"] :is(button, a)') ?? [])
-        .find(item => item.textContent?.trim() === step.tab);
-      const content = path === destination && (tab || (step.target && main?.querySelector<HTMLElement>(step.target)));
-      const target = content || document.querySelector<HTMLElement>(`[data-tour-nav="${step.nav}"]`) || undefined;
-      if (!target || target === highlighted) return;
-      highlighted?.removeAttribute('data-tour-highlight');
-      highlighted = target;
-      target.setAttribute('data-tour-highlight', '');
-      setDockTarget(!content);
-      if (content) target.scrollIntoView({ block: 'start', inline: 'nearest' });
-    };
-    // Run after Shell's route scroll reset, and retry when streamed page content arrives.
-    const frame = requestAnimationFrame(highlight);
-    const observer = new MutationObserver(highlight);
-    if (main) observer.observe(main, { childList: true, subtree: true });
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      highlighted?.removeAttribute('data-tour-highlight');
-    };
-  }, [step, path, destination]);
-
-  useEffect(() => {
-    if (step && movedFocus.current) title.current?.focus();
-  }, [step]);
-
-  function go(index: number) {
-    const next = steps[index].path;
-    movedFocus.current = true;
-    setPosition(index);
-    router.push(personal ? (next === '/demo' ? '/account' : '/account' + next) : next);
-    title.current?.focus();
   }
 
   return <>
-    <button ref={help} type="button" className="icon-button tour-help" aria-label="Start product tour" title="Start product tour" onClick={() => go(0)}><CircleHelp size={18} aria-hidden="true" /></button>
-    {step && <section className="card product-tour" data-placement={dockTarget ? 'top' : 'bottom'} role="region" aria-labelledby="tour-title">
-      <div className="row spread wrap"><small>Product tour · {activeIndex + 1} of {steps.length}</small>
-        <button type="button" className="text-link" onClick={() => dismiss('dismissed')}>Skip tour</button></div>
-      <h2 id="tour-title" ref={title} tabIndex={-1}>{step.title}</h2>
-      <p>{step.text}</p>
-      {!personal && activeIndex === 0 && <p>The demo uses sample materials. It remembers selected filenames in this browser without reading or uploading files.</p>}
-      <div className="row spread wrap">
-        <button type="button" className="button" disabled={activeIndex === 0} onClick={() => go(activeIndex - 1)}>Back</button>
-        {activeIndex === 0 && path !== destination && <button type="button" className="button" onClick={() => go(0)}>Show Subjects</button>}
-        <button type="button" className="button primary" onClick={() => activeIndex === steps.length - 1 ? dismiss('complete') : go(activeIndex + 1)}>
-          {activeIndex === steps.length - 1 ? 'Finish tour' : 'Next'}
-        </button>
-      </div>
-    </section>}
+    <button ref={help} type="button" className="icon-button tour-help" aria-label="Tutorial help" title="Tutorial help" aria-expanded={helpOpen} onClick={() => setHelpOpen(value => !value)}><CircleHelp size={18} aria-hidden="true" /></button>
+    {context && helpOpen && createPortal(<section data-tour-ui className="card tour-menu" role="region" aria-label="Tutorial help">
+      <div className="row spread"><h2>Learn at your pace</h2><button className="icon-button" aria-label="Close tutorial help" onClick={() => { setHelpOpen(false); help.current?.focus(); }}><X size={18} /></button></div>
+      {contextTour && <div className="row wrap"><button className="button" onClick={() => start(contextTour.id)}>Restart current tour</button>
+        {saved?.status === 'active' && <button className="button" onClick={() => start(contextTour.id, true)}>Resume tour</button>}</div>}
+      <p>Short tours appear as you open features. Choose a page, then open its controls for more guidance.</p>
+      <div className="tour-menu-list">{featureTours.filter(tour => ['setup-1', 'home', 'subjects', 'materials', 'study', 'map', 'calendar', 'profile'].includes(tour.id) && (personal || tour.family !== 'Setup')).map(tour =>
+        <button type="button" className="button" key={tour.id} onClick={() => start(tour.id)}>{tour.name}</button>)}</div>
+      <button className="text-link" onClick={() => { finish(true); setHelpOpen(false); }}>Skip all remaining tours</button>
+      <details><summary>Reset tutorial preferences</summary><p>This resets guidance for this workspace only. Your study data stays saved.</p>
+        <button className="button" onClick={() => { persist(() => ({ tours: {} })); setHelpOpen(false); setManual(context.id); }}>Reset tutorials only</button></details>
+    </section>, context.host)}
+    {current && context && contextTour && context.route === path && <AnchoredTip key={`${context.id}:${current.step.id}`} target={current.target} host={context.host}>
+      <section data-tour-ui className="card product-tour" role="region" aria-labelledby="tour-title">
+        <div className="row spread"><small>{contextTour.name} · {index + 1} of {context.found.length}</small><button type="button" className="text-link" onClick={() => finish()}>Skip</button></div>
+        <h2 id="tour-title" ref={heading} tabIndex={-1}>{current.step.title}</h2>
+        <p>{!personal && current.step.demo ? current.step.demo : current.step.text}</p>
+        <div className="row spread"><button type="button" className="button" disabled={index === 0} onClick={() => go(-1)}>Back</button><button type="button" className="button primary" onClick={() => go(1)}>{index === context.found.length - 1 ? 'Finish' : 'Next'}</button></div>
+        <button type="button" className="text-link tour-skip-all" onClick={() => finish(true)}>Skip all tours</button>
+      </section>
+    </AnchoredTip>}
   </>;
+}
+
+function AnchoredTip({ target, host, children }: { target: HTMLElement; host: HTMLElement; children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [layout, setLayout] = useState<{ x: number; y: number; top: number; left: number; width: number; height: number; arrow: number; side: string; compact: boolean }>();
+  useEffect(() => {
+    let frame = 0;
+    const scroll = target.closest('.scroll-area') ?? target.closest('dialog');
+    target.setAttribute('data-tour-highlight', '');
+    const position = () => {
+      const card = box.current;
+      if (!card || !target.isConnected || !visible(target)) { setLayout(undefined); return; }
+      const viewport = window.visualViewport;
+      const width = viewport?.width ?? window.innerWidth, height = viewport?.height ?? window.innerHeight;
+      const ox = viewport?.offsetLeft ?? 0, oy = viewport?.offsetTop ?? 0;
+      const r = target.getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight, gap = 12, edge = 10;
+      const origin = host.matches('dialog') ? host.getBoundingClientRect() : null;
+      const shiftX = origin?.left ?? 0, shiftY = origin?.top ?? 0;
+      const clip = scroll?.getBoundingClientRect();
+      const top = Math.max(r.top, clip?.top ?? oy, oy), bottom = Math.min(r.bottom, clip?.bottom ?? height + oy, height + oy);
+      const left = Math.max(r.left, ox), right = Math.min(r.right, ox + width);
+      if (bottom <= top || right <= left) { setLayout(undefined); return; }
+      const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(n, high));
+      let side = 'bottom', x = clamp((left + right - w) / 2, ox + edge, ox + width - w - edge), y = bottom + gap;
+      if (bottom + gap + h <= oy + height - edge) { /* Prefer below. */ }
+      else if (top - gap - h >= oy + edge) { side = 'top'; y = top - gap - h; }
+      else if (right + gap + w <= ox + width - edge) { side = 'right'; x = right + gap; y = clamp((top + bottom - h) / 2, oy + edge, oy + height - h - edge); }
+      else if (left - gap - w >= ox + edge) { side = 'left'; x = left - gap - w; y = clamp((top + bottom - h) / 2, oy + edge, oy + height - h - edge); }
+      else {
+        // Keep the whole card visible when no side has enough space.
+        side = top - oy > oy + height - bottom ? 'top' : 'bottom';
+        y = clamp(side === 'top' ? top - h - gap : bottom + gap, oy + edge, oy + height - h - edge);
+      }
+      x = clamp(x, ox + edge, ox + width - w - edge);
+      y = clamp(y, oy + edge, oy + height - h - edge);
+      const arrow = side === 'top' || side === 'bottom' ? clamp((left + right) / 2 - x, 16, w - 16) : clamp((top + bottom) / 2 - y, 16, h - 16);
+      setLayout({ x: x - shiftX, y: y - shiftY, top: top - shiftY, left: left - shiftX, width: right - left, height: bottom - top, arrow, side, compact: h > height - edge * 2 });
+    };
+    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(position); };
+    target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    const resize = new ResizeObserver(schedule);
+    resize.observe(target); if (box.current) resize.observe(box.current);
+    if (scroll) resize.observe(scroll);
+    const content = new MutationObserver(records => {
+      if (records.some(record => !(record.target instanceof Element ? record.target : record.target.parentElement)?.closest('[data-tour-ui]'))) schedule();
+    });
+    content.observe(host.querySelector('#main') ?? host, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['open', 'class'] });
+    window.addEventListener('resize', schedule); document.addEventListener('scroll', schedule, true);
+    window.visualViewport?.addEventListener('resize', schedule); window.visualViewport?.addEventListener('scroll', schedule);
+    schedule();
+    return () => { cancelAnimationFrame(frame); resize.disconnect(); content.disconnect(); target.removeAttribute('data-tour-highlight'); window.removeEventListener('resize', schedule); document.removeEventListener('scroll', schedule, true); window.visualViewport?.removeEventListener('resize', schedule); window.visualViewport?.removeEventListener('scroll', schedule); };
+  }, [target, host]);
+  return createPortal(<div data-tour-ui className="tour-layer">
+    {layout && <div className="tour-spotlight" style={{ left: layout.left - 3, top: layout.top - 3, width: layout.width + 6, height: layout.height + 6 }} />}
+    <div ref={box} className="tour-anchor" data-side={layout?.side} data-compact={layout?.compact || undefined} style={{ left: layout?.x ?? 0, top: layout?.y ?? 0, visibility: layout ? 'visible' : 'hidden', '--tour-arrow': `${layout?.arrow ?? 20}px` } as React.CSSProperties}>{children}<i className="tour-arrow" aria-hidden="true" /></div>
+  </div>, host.matches('dialog') ? host : document.body);
 }

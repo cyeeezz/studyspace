@@ -32,7 +32,7 @@ export function Shell({ children, personal = false, initials, tourAccount }: { c
     <header className="header"><div className="header-inner"><Link href={personal ? "/account" : "/demo"} className="wordmark"><span className="brand-icon"><BookOpenCheck size={20} /></span> Studyspace</Link><div className="row tour-header"><HeaderActions {...(personal
       ? { tag: 'Personal workspace', links: [{ href: '/demo', label: 'Explore demo', Icon: Compass }], avatar: { href: '/account/profile', initials: initials ?? '?', label: 'Your profile' } }
       : { tag: 'Demo workspace', links: [{ href: '/onboarding', label: 'Setup preview', Icon: GraduationCap }, { href: '/welcome', label: 'Account', Icon: UserRound }], avatar: { href: '/profile', initials: 'MC', label: 'Maya’s demo profile' } })} />
-      {tourScope && !path.endsWith('/onboarding') && <ProductTour key={tourScope} scope={tourScope} personal={personal} path={path} />}
+      {tourScope && <ProductTour key={tourScope} scope={tourScope} personal={personal} path={path} />}
     </div></div></header>
     <div className="scroll-area" ref={scrollArea}><main id="main" className="main" data-route={path} tabIndex={-1}>{children}</main></div>
     <footer className="dock-area"><nav className="dock glass" aria-label={personal ? "Personal navigation" : "Primary navigation"}>{active >= 0 && <span className="dock-indicator" style={{ transform: `translateX(${active * 100}%)` }} />}{links.map(({ href, label, Icon }) => <Link key={href} href={href} data-tour-nav={label} aria-current={path === href ? 'page' : undefined}><Icon size={21} strokeWidth={1.8} /><span>{label}</span></Link>)}</nav></footer>

@@ -18,7 +18,7 @@ export function FirstWeek({ sessions, minutes, missing, sample }: { sessions: nu
 
 export function SetupFrame({ stage, exit, review, children }: { stage: number; exit: string; review?: boolean; children: ReactNode }) {
   const { title, text, Icon, tone } = stages[stage - 1];
-  return <div className="setup-shell">
+  return <div className="setup-shell" data-setup-stage={stage}>
     <div className="setup-progress">
       <div role="progressbar" aria-label={stages[stage - 1].name} aria-valuenow={stage} aria-valuemin={1} aria-valuemax={4}>
         {stages.map(({ name }, index) => <span key={name} className={index < stage ? 'current' : ''} />)}
