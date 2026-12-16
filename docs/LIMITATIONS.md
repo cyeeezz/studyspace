@@ -48,6 +48,8 @@ None in the application code. Before a public release:
 
 ## Future optional improvements
 
+The current MVP does not include friend challenges or leaderboards, external calendar synchronisation, a voice study companion, or music-service controls. See the [proposed learner roadmap](submission/BUSINESS_PLAN.md#proposed-learner-roadmap) for the privacy, consent and provider feasibility checks each would need.
+
 - Custom SMTP and a production email domain.
 - Typeset mathematics in notes and questions.
 - Question editing and richer question variety.

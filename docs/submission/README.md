@@ -5,7 +5,9 @@
 
 [Live application](https://studyspace-beta-lovat.vercel.app) · [Public demo](https://studyspace-beta-lovat.vercel.app/demo) · [Final pitch presentation (18 December)](Studyspace_Final_Pitch.pptx) · [Comprehensive Phase 3 presentation](Studyspace_Presentation.pptx) · [Product video](Studyspace_Product_Video.mp4) · [Submission guide](#documentation)
 
-The 18 December pitch deck has 12 main slides for the live pitch and 18 appendix slides for supporting evidence and Q&A. The comprehensive Phase 3 deck contains the full submission presentation. Codex assisted with preparing the approved pitch edition.
+The 18 December judge-facing deck has 12 main slides for the live pitch and 19 appendix slides for supporting evidence, roadmap feasibility and Q&A. The comprehensive Phase 3 deck contains the full submission presentation. Both public copies omit presenter notes. Codex assisted with preparing the pitch edition.
+
+The pitch roadmap proposes optional social study, calendar synchronisation, a conversational study companion and a personalised focus environment. These proposals sit outside the current MVP. [Roadmap proposals and feasibility](BUSINESS_PLAN.md#proposed-learner-roadmap)
 
 Slide 4 of the pitch deck links to the existing standalone product video. If PowerPoint or GitHub cannot play it from the slide link, open the [product video](Studyspace_Product_Video.mp4) separately. Download the MP4 from its repository page if the preview is unavailable, then play it in a local player at 1.25× (about 1:35).
 

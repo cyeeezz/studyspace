@@ -74,3 +74,16 @@ Annual RM, rounded. Overhead and labour are fixed for these scenarios.
 1. **Validate in Malaysia.** Propose a supervised 4–6 week SPM pilot with prospective tuition centres and secondary schools, subject to consent and safeguarding. Track next-action time, first marked quiz, week-four retention, confidence comprehension, source accuracy, marking agreement, accessibility and perceived pressure.
 2. **Improve the product.** Explore curriculum-aware resources, improved spaced practice, multilingual support and accessibility. Consider IGCSE, O Level and A Levels. [Cambridge’s June 2025 results](https://www.cambridgeinternational.org/news/news-details/view/students-embrace-business-tech-and-global-thinking-as-cambridge-igcse-and-o-level-results-are-released-20250819/) cover over 300,000 IGCSE and O Level students in that series. This figure sits outside the SPM estimate.
 3. **Explore adjacent markets.** Consider pre-university, university, professional certification and lifelong learning, plus educator and LMS integrations for regional or global education. Scanned and handwritten inputs, offline study and optional student-entered workload and wellbeing preferences remain prospective.
+
+## Proposed learner roadmap
+
+These concepts sit outside the current MVP. Prioritisation would depend on pilot feedback, learner control, perceived pressure, accessibility and feasibility. Each concept needs a consented prototype and review before any implementation commitment.
+
+| Proposal | Learner experience | Feasibility and safeguards |
+| --- | --- | --- |
+| Social learning and friendly competition | Connect with friends and choose shared study challenges or optional leaderboards. Emphasise personal progress and supportive motivation. | Test private progress, visibility settings and easy opt-out. Define age-appropriate consent, moderation and abuse reporting before shared pilots. |
+| Intelligent calendar synchronisation | Use chosen external calendars to fit the existing study plan around classes, events, appointments and personal commitments. | Explore read-only, narrowly scoped access, explicit calendar selection, disconnect and deletion. Check time zones and show proposed schedule changes before applying them. |
+| Conversational AI study companion | Answer questions aloud and explain ideas from memory through active recall, self-explanation and blurting. Offer guiding questions and graduated hints before revealing an answer. | Require microphone consent and a text alternative. Explain transcription errors and data retention, offer deletion controls, and evaluate source grounding, hint quality and performance across accents. |
+| Personalised focus environment | Explore controlling preferred study audio inside Studyspace where supported, potentially through Spotify, YouTube Music, Apple Music or other providers. | Check each provider’s API, playback, account and licensing constraints. Leave listening optional and respect the learner’s controls. |
+
+Provider integrations, partnerships, schedules and learning outcomes remain unconfirmed.
