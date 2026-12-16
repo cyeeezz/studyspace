@@ -25,3 +25,10 @@ shared/
 *.pem
 *.key
 *.log
+
+# Local tutorial verification artifacts
+/outputs/
+/playwright.*-local.config.ts
+/playwright.tour-account.config.ts
+/playwright.walkthrough-no-server.config.ts
+/tests/tour-regression-local.spec.ts

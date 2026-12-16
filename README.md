@@ -70,6 +70,8 @@ Eligible marked evidence can update mastery and future revision sessions. Replan
 
 The planner uses the student’s available minutes, rest days and exam dates. Students can skip the diagnostic, confirm or edit suggested topics, move sessions, or choose Free Study. Estimated mastery shows evidence confidence, including when a topic is unassessed. Constructive feedback gives students something to revisit. XP and streaks track activity separately, and streaks can still create pressure.
 
+The optional **Essential Tour** introduces the workspace in 14 steps across seven chapters. Each step focuses on the decision or control the learner needs at that point. Detailed contextual feature guides stay in **? Help**, where learners can resume or restart guidance at their own pace. Personal accounts get short prompts during initial setup. The tour can open existing views and reveal a flashcard without starting a session, submitting work or calling AI. [User guide](docs/USER_GUIDE.md#choose-how-much-guidance-you-want)
+
 Personal AI requests can send selected source excerpts and task-specific context to Fireworks. Review gates, source membership checks, rubric validation, quotas and cooldowns help control these requests. Owner-scoped database access and private Storage protect learners’ workspaces. Generated content and marks still require review. [Responsible AI and verification](docs/submission/RESPONSIBLE_AI.md)
 
 ## Recommended judge walkthrough
@@ -137,7 +139,7 @@ Personal accounts need a Supabase project and environment variables. See the [se
 
 | Guide | Contents |
 | --- | --- |
-| [Demo guide](docs/DEMO_GUIDE.md) | A 2–3 minute walkthrough for judges, plus a detailed tour |
+| [Demo guide](docs/DEMO_GUIDE.md) | The optional Essential Tour and a 2–3 minute adaptive planning demonstration |
 | [Phase 3 submission](docs/submission/README.md) | Submission assets, judge walkthrough, business plan, safeguards, team and sources |
 | [User guide](docs/USER_GUIDE.md) | Using Studyspace from first visit to revision |
 | [Setup](docs/SETUP.md) | Local development, Supabase, migrations and tests |

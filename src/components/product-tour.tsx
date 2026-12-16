@@ -2,10 +2,10 @@
 
 import { CircleHelp, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { featureTours, readTourPreferences, tourKey, type TourPreferences, type TourStep } from '@/lib/product-tours';
-import { walkthrough } from '@/lib/product-walkthrough';
+import { chapters, mapNodes, sampleButton, sessionButton, studyMode, subjectTab, walkthrough, type TourView } from '@/lib/product-walkthrough';
 
 const changed = 'studyspace-tour-preference';
 function subscribe(listener: () => void) {
@@ -14,14 +14,102 @@ function subscribe(listener: () => void) {
   return () => { window.removeEventListener('storage', listener); window.removeEventListener(changed, listener); };
 }
 function visible(element: HTMLElement) {
-  return element.checkVisibility({ checkVisibilityCSS: true }) && !!element.getClientRects().length && !element.matches(':disabled, [aria-disabled="true"]');
+  const visibility = element.checkVisibility?.({ checkVisibilityCSS: true }) ?? getComputedStyle(element).visibility === 'visible';
+  return visibility && !!element.getClientRects().length && !element.matches(':disabled, [aria-disabled="true"]');
 }
-function targetFor(step: TourStep, root: Element) {
+function targetFor(step: Pick<TourStep, 'selector' | 'match'>, root: Element) {
+  if (!step.selector) return;
   return Array.from(root.querySelectorAll<HTMLElement>(step.selector)).find(element =>
     !element.closest('[data-tour-ui]') && visible(element) && (!step.match || new RegExp(step.match, 'i').test(element.textContent?.trim() ?? '')));
 }
 type Found = { step: TourStep; target: HTMLElement };
 type Context = { id: string; found: Found[]; host: HTMLElement; route: string };
+
+const preview = 'dialog[open]:has(.material-preview)';
+function closeSourcePreview() {
+  document.querySelector<HTMLButtonElement>(preview + ' [aria-label="Close dialog"]')?.click();
+}
+
+// Only navigation and local disclosure controls belong here. Opening demo flashcards through its route avoids
+// the activity button's normal "started" write. No learning activity, upload, save or inference is submitted.
+function prepareView(view: TourView, root: HTMLElement, personal: boolean, attempt: (id: string, action: () => void) => void, navigate: (href: string) => void): boolean {
+  const find = (selector: string) => targetFor({ selector }, root);
+  const select = (control: Pick<TourStep, 'selector' | 'match'>, scope: Element = root) => {
+    const button = targetFor(control, scope);
+    if (!button || button.matches('[aria-current]:not([aria-current="false"]), [aria-pressed="true"]')) return true;
+    attempt(button.getAttribute('href') ?? (control.match || control.selector), () => button.click());
+    return false;
+  };
+  const study = view === 'guided' || view === 'cards' || view === 'revealed' || view === 'free';
+  if (view === 'source') {
+    if (!select(subjectTab('Materials'))) return false;
+    if (!personal && targetFor(sampleButton, root)) {
+      if (document.querySelector(preview)) return true;
+      return select(sampleButton);
+    }
+    const analysis = find('.analysis-toggle');
+    if (analysis && analysis.getAttribute('aria-expanded') !== 'true') {
+      attempt('analysis', () => analysis.click());
+      return false;
+    }
+    return true;
+  }
+  if (view === 'materials' || view === 'topics' || view === 'map' || view === 'inspector') {
+    if (document.querySelector(preview)) {
+      attempt('close source', closeSourcePreview);
+      return false;
+    }
+    const label = view === 'materials' ? 'Materials' : view === 'topics' ? 'Topics' : 'Knowledge Map';
+    if (!select(subjectTab(label))) return false;
+    if (view === 'inspector' && !find('.graph-inspector .topic-metrics, .graph-inspector .mastery-unassessed')) {
+      const node = find(mapNodes);
+      if (node) { attempt('node', () => node.click()); return false; }
+    }
+    return true;
+  }
+  if (study) {
+    const free = view === 'free';
+    if (!select(studyMode(free ? 'Free study' : 'Guided study'))) return false;
+    if (free) {
+      const topic = find('.topic-row');
+      return !topic || !!find('.activity-button') || select({ selector: '.topic-row' });
+    }
+    if (view === 'guided') {
+      const url = new URL(location.href);
+      if (!personal && url.searchParams.has('activity')) {
+        url.searchParams.delete('activity');
+        attempt('guided overview', () => navigate(url.pathname + url.search));
+        return false;
+      }
+      return true;
+    }
+    const card = find('.flashcard');
+    if (!card) {
+      const option = { selector: '.activity-button', match: '^Flashcards' };
+      if (personal) {
+        if (!select(option)) return false;
+        return !targetFor(option, root) || !!find('.state-empty, .state-error');
+      }
+      if (!targetFor(option, root) || new URLSearchParams(location.search).get('activity') === 'flashcards') return true;
+      attempt('guided flashcards', () => {
+        const url = new URL(location.href);
+        url.searchParams.set('activity', 'flashcards');
+        navigate(url.pathname + url.search);
+      });
+      return false;
+    }
+    if ((view === 'revealed') !== (card.getAttribute('aria-pressed') === 'true')) {
+      attempt('flip', () => card.click());
+      return false;
+    }
+    return true;
+  }
+  if (view === 'session') {
+    if (find('.task[open] > summary')) return true;
+    return select(sessionButton);
+  }
+  return true;
+}
 
 function contextId(path: string, root: Element, preferences: TourPreferences): string {
   const has = (selector: string) => Array.from(root.querySelectorAll<HTMLElement>(selector)).some(visible);
@@ -68,20 +156,20 @@ export function ProductTour({ scope, personal, path }: { scope: string; personal
   const [context, setContext] = useState<Context>();
   const [helpOpen, setHelpOpen] = useState(false);
   const [manual, setManual] = useState<string>();
-  const [walkManual, setWalkManual] = useState(false);
-  const [walkTarget, setWalkTarget] = useState<HTMLElement>();
+  const [walkPosition, setWalkPosition] = useState<{ index: number; path: string; target?: HTMLElement }>();
   const help = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const focusNext = useRef(false);
   const requested = useRef<string | undefined>(undefined);
   const contextTour = featureTours.find(tour => tour.id === context?.id);
   const saved = context && preferences.tours[context.id];
-  const inSetup = personal && path.endsWith('/onboarding');
+  const inSetup = path.endsWith('/onboarding');
   const walk = preferences.walkthrough;
   const walkIndex = Math.min(walk?.index ?? 0, walkthrough.length - 1);
   const walkStep = walkthrough[walkIndex];
-  const walkActive = !inSetup && !helpOpen && (walkManual || (raw !== 'loading' && raw !== 'unavailable' && !walk && !preferences.all) || walk?.status === 'active');
-  const enabled = !walkActive && !helpOpen && (manual === context?.id || (manual && context?.host.matches('dialog')) || (inSetup && !preferences.all && raw !== 'loading' && raw !== 'unavailable' && (!saved || saved.status === 'active')));
+  const walkActive = !inSetup && !helpOpen && !manual && !preferences.all && ((raw !== 'loading' && raw !== 'unavailable' && !walk) || walk?.status === 'active');
+  const enabled = !walkActive && !helpOpen && (manual === context?.id || (manual && context?.host.matches('dialog')) || (personal && inSetup && !preferences.all && raw !== 'loading' && raw !== 'unavailable' && (!saved || saved.status === 'active')));
+  const readyStep = walkPosition?.index === walkIndex && walkPosition.path === path ? walkPosition : undefined;
   const index = Math.max(0, context?.found.findIndex(item => item.step.id === saved?.step) ?? 0);
   const current = enabled ? context?.found[index] : undefined;
 
@@ -96,54 +184,72 @@ export function ProductTour({ scope, personal, path }: { scope: string; personal
     window.dispatchEvent(new Event(changed));
   }, [key]);
   const walkSet = useCallback((status: 'active' | 'complete' | 'skipped', next: number) => {
-    persist(value => ({ ...value, walkthrough: { status, index: next }, all: status !== 'active' || value.all }));
+    persist(value => ({ ...value, walkthrough: { status, index: next, version: 2 } }));
   }, [persist]);
 
-  useEffect(() => {
-    if (!walkActive) return;
-    let wait: ReturnType<typeof setTimeout>;
-    const locate = () => {
-      const modal = Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]')).at(-1);
-      const root = modal ?? document.body;
-      const target = targetFor(walkStep, root);
-      setWalkTarget(previous => previous === target ? previous : target);
-    };
-    const observer = new MutationObserver(() => { clearTimeout(wait); wait = setTimeout(locate, 80); });
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'aria-pressed', 'aria-current', 'data-ready'] });
-    locate();
-    return () => { observer.disconnect(); clearTimeout(wait); };
-  }, [walkActive, walkIndex, walkStep, path]);
+  const dismissWalk = useCallback(() => {
+    if (walkStep.view === 'source') closeSourcePreview();
+    walkSet('skipped', walkIndex);
+    help.current?.focus({ preventScroll: true });
+  }, [walkIndex, walkSet, walkStep.view]);
 
-
-  const walkMove = useCallback((next: number) => {
-    if (next >= walkthrough.length) { walkSet('complete', walkthrough.length - 1); setWalkManual(false); router.push(walkRoute('/demo')); return; }
+  const walkMove = useCallback((next: number, followedLink = false) => {
+    if (next >= walkthrough.length) { walkSet('complete', walkIndex); router.push(walkRoute('/demo')); return; }
     const bounded = Math.max(0, next);
-    if (walkStep.id === 'date' && bounded > walkIndex) document.querySelector<HTMLButtonElement>('dialog[open] [aria-label="Close dialog"]')?.click();
-    walkSet('active', bounded);
     const destination = walkRoute(walkthrough[bounded].route);
-    if (path !== destination) router.push(destination);
-  }, [path, router, walkRoute, walkSet, walkStep.id, walkIndex]);
-  useEffect(() => {
-    if (!walkActive || walkTarget || !walkStep.optional) return;
-    const timeout = window.setTimeout(() => walkMove(walkIndex + 1), 1200);
-    return () => window.clearTimeout(timeout);
-  }, [walkActive, walkTarget, walkStep, walkIndex, walkMove]);
+    if (walkStep.view === 'source' && (path !== destination || bounded === 0)) closeSourcePreview();
+    walkSet('active', bounded);
+    if (!followedLink && path !== destination) router.push(destination);
+  }, [path, router, walkRoute, walkSet, walkStep.view, walkIndex]);
 
   useEffect(() => {
-    if (!walkActive || !walkTarget || !walkStep.advance) return;
-    const clicked = () => {
-      window.setTimeout(() => {
-        if (walkStep.id === 'reveal' && walkTarget.getAttribute('aria-pressed') !== 'true') return;
-        if (walkStep.id === 'session' && !walkTarget.parentElement?.hasAttribute('open')) return;
-        if (walkStep.id === 'move' && !document.querySelector('dialog[open] input[name="date"]')) return;
-        if (walkStep.id === 'materials' && !document.querySelector('.files, .materials-drop')) return;
-        if (walkStep.id === 'map-tab' && !document.querySelector('.graph-legend')) return;
-        walkMove(walkIndex + 1);
-      }, 180);
+    if (!walkActive || walkStep.id === 'welcome') return;
+    let frame = 0;
+    const attempts = new Set<string>();
+    const attempt = (id: string, action: () => void) => {
+      if (attempts.has(id)) return;
+      attempts.add(id);
+      action();
     };
-    walkTarget.addEventListener('click', clicked);
-    return () => walkTarget.removeEventListener('click', clicked);
-  }, [walkActive, walkTarget, walkStep, walkIndex, walkMove]);
+    const destination = walkRoute(walkStep.route);
+    let expired = false;
+    function refresh() {
+      const main = document.getElementById('main');
+      if (path !== destination || !main || document.querySelector('.workspace[data-ready="false"]')) {
+        if (expired) setWalkPosition({ index: walkIndex, path });
+        return;
+      }
+      const open = document.querySelector<HTMLDialogElement>('dialog[open]');
+      if (open && !open.matches(preview)) return;
+      const prepared = !walkStep.view || prepareView(walkStep.view, main, personal, attempt, href => router.push(href, { scroll: false }));
+      const root = document.querySelector(preview) ?? main;
+      const target = prepared ? targetFor(walkStep, root) : undefined;
+      if (target || expired) setWalkPosition(old => old?.index === walkIndex && old.path === path && old.target === target ? old : { index: walkIndex, path, target });
+    }
+    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(refresh); };
+    const observer = new MutationObserver(records => {
+      if (records.some(record => !(record.target instanceof Element ? record.target : record.target.parentElement)?.closest('[data-tour-ui]'))) schedule();
+    });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'aria-pressed', 'aria-current', 'aria-expanded', 'disabled', 'data-ready'] });
+    const deadline = window.setTimeout(() => { expired = true; schedule(); }, 2500);
+    schedule();
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); clearTimeout(deadline); };
+  }, [walkActive, walkIndex, walkStep, path, personal, router, walkRoute]);
+
+  useEffect(() => {
+    if (!walkActive || !readyStep || !walkStep.direct) return;
+    const trigger = walkStep.direct;
+    const clicked = (event: MouseEvent) => {
+      if (!(event.target instanceof Element) || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const chosen = event.target.closest(trigger.selector);
+      if (!(chosen instanceof HTMLElement) || (trigger.match && !new RegExp(trigger.match, 'i').test(chosen.textContent?.trim() ?? ''))) return;
+      if (chosen.closest('.task[open]') && walkStep.id === 'calendar') return;
+      walkMove(walkIndex + 1, chosen.matches('[data-tour-nav]'));
+    };
+    // The real control's handler runs first. The next step still waits for its actual view.
+    document.addEventListener('click', clicked);
+    return () => document.removeEventListener('click', clicked);
+  }, [walkActive, readyStep, walkStep, walkIndex, walkMove]);
 
   // Observe hydrated controls and client-side tabs as well as URL changes. Never click or submit targets.
   useEffect(() => {
@@ -154,16 +260,20 @@ export function ProductTour({ scope, personal, path }: { scope: string; personal
       const modal = Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]')).at(-1);
       const root = modal ?? main;
       const detected = contextId(path, root, readTourPreferences(raw));
-      let id = detected === 'subjects' && (manual === 'map-entry' || manual === 'materials-entry') ? manual : detected;
+      let id = detected;
+      if (!modal && path.endsWith('/subjects')) {
+        if (manual === 'map-entry' && detected !== 'map') id = manual;
+        if (manual === 'materials-entry' && detected !== 'materials') id = manual;
+      }
       if (manual === 'map-entry' && detected === 'map') setManual('map');
       if (manual === 'materials-entry' && detected === 'materials') setManual('materials');
       if (requested.current) {
         const wanted = featureTours.find(tour => tour.id === requested.current);
         const local = path.replace(/^\/account/, '') || '/demo';
-        if (wanted?.route === local) {
+        if (wanted?.route === local && !modal) {
           // Help opens a relevant page. For demo tabs, guide the real tab instead of synthesising a click.
-          if (wanted.id === 'map' && detected === 'subjects') id = 'map-entry';
-          else if (wanted.id === 'materials' && detected === 'subjects') id = 'materials-entry';
+          if (wanted.id === 'map' && detected !== 'map') id = 'map-entry';
+          else if (wanted.id === 'materials' && detected !== 'materials') id = 'materials-entry';
           else id = detected;
           requested.current = undefined;
           setManual(id);
@@ -198,12 +308,12 @@ export function ProductTour({ scope, personal, path }: { scope: string; personal
       if (helpOpen || current || walkActive) {
         // Dismiss guidance first; a second Escape can close the application dialog.
         event.preventDefault(); event.stopPropagation();
-        if (helpOpen) { setHelpOpen(false); help.current?.focus(); } else if (walkActive) { walkSet('skipped', walkIndex); setWalkManual(false); } else finish();
+        if (helpOpen) { setHelpOpen(false); help.current?.focus(); } else if (walkActive) dismissWalk(); else finish();
       }
     };
     window.addEventListener('keydown', escape, true);
     return () => window.removeEventListener('keydown', escape, true);
-  }, [current, finish, helpOpen, walkActive, walkIndex, walkSet]);
+  }, [current, dismissWalk, finish, helpOpen, walkActive]);
 
   function go(direction: number) {
     if (!context) return;
@@ -226,9 +336,14 @@ export function ProductTour({ scope, personal, path }: { scope: string; personal
         return { ...value, tours: { ...value.tours, [context!.id]: { status: next ? 'active' : 'complete', step: next?.id ?? current.step.id } } };
       });
     };
-    const clicked = () => { if (current.step.advance) window.setTimeout(onClick, 160); };
+    let pending: number | undefined;
+    const clicked = () => {
+      if (!current.step.advance) return;
+      window.clearTimeout(pending);
+      pending = window.setTimeout(onClick, 160);
+    };
     target.addEventListener('click', clicked);
-    return () => target.removeEventListener('click', clicked);
+    return () => { target.removeEventListener('click', clicked); window.clearTimeout(pending); };
   }, [current, context, contextTour, persist]);
 
   function start(id: string, resume = false) {
@@ -236,71 +351,81 @@ export function ProductTour({ scope, personal, path }: { scope: string; personal
     if (!tour) return;
     persist(value => ({ ...value, tours: { ...value.tours, [id]: { status: 'active', step: resume ? value.tours[id]?.step ?? '' : '' } } }));
     setHelpOpen(false); setManual(id); focusNext.current = true;
-    if (context?.id !== id) {
-      requested.current = id;
-      router.push(personal ? (tour.route === '/demo' ? '/account' : '/account' + tour.route) : tour.route);
-    }
+    const destination = walkRoute(tour.route);
+    requested.current = currentContext() === id ? undefined : id;
+    if (path !== destination) router.push(destination);
   }
 
   function startWalk(resume = false) {
     const next = resume && walk?.status === 'active' ? walkIndex : 0;
-    setWalkManual(true); setHelpOpen(false); walkMove(next);
+    if (preferences.all) persist(value => ({ ...value, all: false }));
+    setManual(undefined); setHelpOpen(false); walkMove(next);
   }
   function currentContext() {
     const root = document.querySelector('dialog[open]') ?? document.getElementById('main');
     return root ? contextId(path, root, readTourPreferences(raw)) : context?.id ?? '';
   }
 
+  const workspace = context?.host.closest<HTMLElement>('.workspace');
+  const walkTarget = readyStep?.target?.isConnected ? readyStep.target : undefined;
+  const essential = workspace && walkActive && (walkStep.id === 'welcome' || readyStep);
+  const welcome = walkStep.id === 'welcome';
+  const offRoute = !welcome && path !== walkRoute(walkStep.route);
+  const essentialCard = essential && <section data-tour-ui className={`card product-tour${walkTarget ? '' : ' tour-welcome'}`} role="region" aria-label={welcome ? 'Essential Tour' : 'Essential Tour step'}>
+    {!welcome && <small className="tour-progress">Chapter {walkStep.chapter} of {chapters.length} · {chapters[walkStep.chapter - 1]}</small>}
+    <h2>{walkStep.title}</h2>
+    <p>{offRoute ? 'Return to the tour when you’re ready.' : !walkTarget && walkStep.fallback ? walkStep.fallback : !personal && walkStep.demo ? walkStep.demo : walkStep.text}</p>
+    <TourControls back={welcome ? undefined : () => walkMove(walkIndex - 1)} skip={dismissWalk}
+      primary={welcome ? 'Start tour' : offRoute ? 'Return to tour' : walkIndex === walkthrough.length - 1 ? 'Finish' : walkTarget ? walkStep.primary ?? (walkStep.id === 'materials' && !personal && targetFor(sampleButton, document.body) ? 'View sample' : 'Next') : 'Next'}
+      next={() => offRoute ? router.push(walkRoute(walkStep.route)) : walkMove(walkIndex + 1)} />
+  </section>;
+
   return <>
     <button ref={help} type="button" className="icon-button tour-help" aria-label="Tutorial help" title="Tutorial help" aria-expanded={helpOpen} onClick={() => setHelpOpen(value => !value)}><CircleHelp size={18} aria-hidden="true" /></button>
     {context && helpOpen && createPortal(<section data-tour-ui className="card tour-menu" role="region" aria-label="Tutorial help">
       <div className="row spread"><h2>Learn at your pace</h2><button className="icon-button" aria-label="Close tutorial help" onClick={() => { setHelpOpen(false); help.current?.focus(); }}><X size={18} /></button></div>
-      <div className="row wrap"><button className="button primary" onClick={() => startWalk()}>Start complete walkthrough</button>
-        {walk?.status === 'active' && <button className="button" onClick={() => startWalk(true)}>Resume walkthrough</button>}</div>
+      {!inSetup && <div className="row wrap"><button className="button primary" onClick={() => startWalk()}>{walk ? 'Restart Essential Tour' : 'Start Essential Tour'}</button>
+        {walk?.status === 'active' && <button className="button" onClick={() => startWalk(true)}>Resume Essential Tour</button>}</div>}
       {contextTour && <div className="row wrap"><button className="button" onClick={() => start(currentContext())}>Restart current tour</button>
         {saved?.status === 'active' && <button className="button" onClick={() => start(currentContext(), true)}>Resume tour</button>}</div>}
-      <p>Short tours appear as you open features. Choose a page, then open its controls for more guidance.</p>
+      <p>Explore a feature guide whenever you need it.</p>
       <div className="tour-menu-list">{featureTours.filter(tour => ['setup-1', 'home', 'subjects', 'materials', 'study', 'map', 'calendar', 'profile'].includes(tour.id) && (personal || tour.family !== 'Setup')).map(tour =>
         <button type="button" className="button" key={tour.id} onClick={() => start(tour.id)}>{tour.name}</button>)}</div>
       <button className="text-link" onClick={() => { finish(true); setHelpOpen(false); }}>Skip all remaining tours</button>
       <details><summary>Reset tutorial preferences</summary><p>This resets guidance for this workspace only. Your study data stays saved.</p>
         <button className="button" onClick={() => { persist(() => ({ tours: {} })); setHelpOpen(false); setManual(context.id); }}>Reset tutorials only</button></details>
     </section>, context.host)}
-    {walkActive && walkStep.id === 'welcome' && createPortal(<section data-tour-ui className="card tour-welcome" role="region" aria-label="Studyspace walkthrough">
-      <small>Walkthrough · 1 of {walkthrough.length}</small><h2>Welcome to Studyspace</h2><p>Explore materials, practise, understand progress and shape a plan that fits you.</p>
-      <div className="row spread"><button className="button" onClick={() => { walkSet('skipped', 0); setWalkManual(false); }}>Skip walkthrough</button><button className="button primary" onClick={() => walkMove(1)}>Start</button></div>
-    </section>, document.querySelector('.workspace') ?? document.body)}
-    {walkActive && walkStep.id !== 'welcome' && walkTarget && <AnchoredTip key={`walk:${walkIndex}`} target={walkTarget} host={walkTarget.closest('dialog') ?? document.querySelector('.workspace') ?? document.body}>
-      <section data-tour-ui className="card product-tour" role="region" aria-label="Studyspace walkthrough step">
-        <div className="row spread"><small>{walkStep.section} · {walkIndex + 1} of {walkthrough.length}</small><button className="text-link" onClick={() => { walkSet('skipped', walkIndex); setWalkManual(false); }}>Exit</button></div>
-        <h2>{walkStep.title}</h2><p>{walkStep.text}</p>
-        <div className="row spread"><button className="button" onClick={() => walkMove(walkIndex - 1)}>Back</button><button className="button primary" onClick={() => walkMove(walkIndex + 1)}>{walkIndex === walkthrough.length - 1 ? 'Finish' : 'Next'}</button></div>
-        <button className="text-link tour-skip-all" onClick={() => walkMove(walkthrough.findIndex((item, i) => i > walkIndex && item.section !== walkStep.section) < 0 ? walkthrough.length : walkthrough.findIndex((item, i) => i > walkIndex && item.section !== walkStep.section))}>Skip section</button>
-      </section>
-    </AnchoredTip>}
-    {walkActive && walkStep.id !== 'welcome' && !walkTarget && createPortal(<section data-tour-ui className="card tour-welcome" role="region" aria-label="Studyspace walkthrough step">
-      <small>{walkStep.section} · {walkIndex + 1} of {walkthrough.length}</small><h2>{walkStep.title}</h2><p>This control is unavailable here. Continue to the next part of the workspace.</p>
-      <div className="row spread"><button className="button" onClick={() => walkMove(walkIndex - 1)}>Back</button><button className="button primary" onClick={() => walkMove(walkIndex + 1)}>Next</button></div>
-      <button className="text-link" onClick={() => { walkSet('skipped', walkIndex); setWalkManual(false); }}>Exit walkthrough</button>
-    </section>, document.querySelector('.workspace') ?? document.body)}
+    {essentialCard && workspace && (walkTarget
+      ? <AnchoredTip key={`walk:${walkIndex}`} target={walkTarget} host={walkTarget.closest<HTMLDialogElement>('dialog') ?? workspace}>{essentialCard}</AnchoredTip>
+      : createPortal(essentialCard, workspace))}
     {current && context && contextTour && context.route === path && <AnchoredTip key={`${context.id}:${current.step.id}`} target={current.target} host={context.host}>
       <section data-tour-ui className="card product-tour" role="region" aria-labelledby="tour-title">
-        <div className="row spread"><small>{contextTour.name} · {index + 1} of {context.found.length}</small><button type="button" className="text-link" onClick={() => finish()}>Skip</button></div>
+        <small className="tour-progress">{contextTour.name} · {index + 1} of {context.found.length}</small>
         <h2 id="tour-title" ref={heading} tabIndex={-1}>{current.step.title}</h2>
         <p>{!personal && current.step.demo ? current.step.demo : current.step.text}</p>
-        <div className="row spread"><button type="button" className="button" disabled={index === 0} onClick={() => go(-1)}>Back</button><button type="button" className="button primary" onClick={() => go(1)}>{index === context.found.length - 1 ? 'Finish' : 'Next'}</button></div>
-        <button type="button" className="text-link tour-skip-all" onClick={() => finish(true)}>Skip all tours</button>
+        <TourControls back={() => go(-1)} backDisabled={index === 0} skip={() => finish()}
+          primary={index === context.found.length - 1 ? 'Finish' : 'Next'} next={() => go(1)} />
       </section>
     </AnchoredTip>}
   </>;
 }
 
-function AnchoredTip({ target, host, children }: { target: HTMLElement; host: HTMLElement; children: React.ReactNode }) {
+function TourControls({ back, backDisabled, skip, primary, next }: {
+  back?: () => void; backDisabled?: boolean; skip: () => void; primary: string; next: () => void;
+}) {
+  return <div className="tour-controls">
+    <button type="button" className="tour-skip" onClick={skip}>Skip tour</button>
+    {back && <button type="button" className="button" disabled={backDisabled} onClick={back}>Back</button>}
+    <button type="button" className="button primary tour-next" onClick={next}>{primary}</button>
+  </div>;
+}
+
+function AnchoredTip({ target, host, children }: { target: HTMLElement; host: HTMLElement; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<{ x: number; y: number; top: number; left: number; width: number; height: number; arrow: number; side: string; compact: boolean }>();
   useEffect(() => {
     let frame = 0;
-    const scroll = target.closest('.scroll-area') ?? target.closest('dialog');
+    const scroll = target.closest<HTMLElement>('dialog, .scroll-area');
     target.setAttribute('data-tour-highlight', '');
     const position = () => {
       const card = box.current;
@@ -309,27 +434,34 @@ function AnchoredTip({ target, host, children }: { target: HTMLElement; host: HT
       const width = viewport?.width ?? window.innerWidth, height = viewport?.height ?? window.innerHeight;
       const ox = viewport?.offsetLeft ?? 0, oy = viewport?.offsetTop ?? 0;
       const r = target.getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight, gap = 12, edge = 10;
-      const origin = host.matches('dialog') ? host.getBoundingClientRect() : null;
+      // A transformed dialog temporarily becomes the containing block during its entrance animation.
+      const origin = host.matches('dialog') && getComputedStyle(host).transform !== 'none' ? host.getBoundingClientRect() : null;
       const shiftX = origin?.left ?? 0, shiftY = origin?.top ?? 0;
       const clip = scroll?.getBoundingClientRect();
       const top = Math.max(r.top, clip?.top ?? oy, oy), bottom = Math.min(r.bottom, clip?.bottom ?? height + oy, height + oy);
       const left = Math.max(r.left, ox), right = Math.min(r.right, ox + width);
-      if (bottom <= top || right <= left) { setLayout(undefined); return; }
       const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(n, high));
-      let side = 'bottom', x = clamp((left + right - w) / 2, ox + edge, ox + width - w - edge), y = bottom + gap;
-      if (bottom + gap + h <= oy + height - edge) { /* Prefer below. */ }
-      else if (top - gap - h >= oy + edge) { side = 'top'; y = top - gap - h; }
-      else if (right + gap + w <= ox + width - edge) { side = 'right'; x = right + gap; y = clamp((top + bottom - h) / 2, oy + edge, oy + height - h - edge); }
-      else if (left - gap - w >= ox + edge) { side = 'left'; x = left - gap - w; y = clamp((top + bottom - h) / 2, oy + edge, oy + height - h - edge); }
-      else {
-        // Keep the whole card visible when no side has enough space.
-        side = top - oy > oy + height - bottom ? 'top' : 'bottom';
-        y = clamp(side === 'top' ? top - h - gap : bottom + gap, oy + edge, oy + height - h - edge);
+      const column = clamp((left + right - w) / 2, ox + edge, ox + width - w - edge);
+      const row = clamp((top + bottom - h) / 2, oy + edge, oy + height - h - edge);
+      const placements = [
+        { side: 'right', x: right + gap, y: row },
+        { side: 'left', x: left - gap - w, y: row },
+        { side: 'bottom', x: column, y: bottom + gap },
+        { side: 'top', x: column, y: top - gap - h },
+      ];
+      const inView = bottom > top && right > left;
+      const match = inView && placements.find(({ x, y }) => x >= ox + edge && x + w <= ox + width - edge && y >= oy + edge && y + h <= oy + height - edge);
+      let compactY = oy + height - h - edge;
+      if (!match && scroll && inView && bottom + gap > compactY && top < compactY + h) {
+        const before = scroll.scrollTop;
+        scroll.scrollTop += bottom + gap - compactY;
+        if (scroll.scrollTop !== before) { schedule(); return; }
+        if ((top + bottom) / 2 > oy + height / 2) compactY = oy + edge;
       }
-      x = clamp(x, ox + edge, ox + width - w - edge);
-      y = clamp(y, oy + edge, oy + height - h - edge);
+      // When the user scrolls the target off screen, keep guidance reachable without a misleading arrow.
+      const { x, y, side } = match || { x: ox + Math.max(edge, (width - w) / 2), y: Math.max(oy + edge, compactY), side: 'compact' };
       const arrow = side === 'top' || side === 'bottom' ? clamp((left + right) / 2 - x, 16, w - 16) : clamp((top + bottom) / 2 - y, 16, h - 16);
-      setLayout({ x: x - shiftX, y: y - shiftY, top: top - shiftY, left: left - shiftX, width: right - left, height: bottom - top, arrow, side, compact: h > height - edge * 2 });
+      setLayout({ x: x - shiftX, y: y - shiftY, top: top - shiftY, left: left - shiftX, width: Math.max(0, right - left), height: Math.max(0, bottom - top), arrow, side, compact: side === 'compact' });
     };
     const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(position); };
     target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
@@ -341,12 +473,13 @@ function AnchoredTip({ target, host, children }: { target: HTMLElement; host: HT
     });
     content.observe(host.querySelector('#main') ?? host, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['open', 'class'] });
     window.addEventListener('resize', schedule); document.addEventListener('scroll', schedule, true);
+    host.addEventListener('animationend', schedule);
     window.visualViewport?.addEventListener('resize', schedule); window.visualViewport?.addEventListener('scroll', schedule);
     schedule();
-    return () => { cancelAnimationFrame(frame); resize.disconnect(); content.disconnect(); target.removeAttribute('data-tour-highlight'); window.removeEventListener('resize', schedule); document.removeEventListener('scroll', schedule, true); window.visualViewport?.removeEventListener('resize', schedule); window.visualViewport?.removeEventListener('scroll', schedule); };
+    return () => { cancelAnimationFrame(frame); resize.disconnect(); content.disconnect(); target.removeAttribute('data-tour-highlight'); window.removeEventListener('resize', schedule); document.removeEventListener('scroll', schedule, true); host.removeEventListener('animationend', schedule); window.visualViewport?.removeEventListener('resize', schedule); window.visualViewport?.removeEventListener('scroll', schedule); };
   }, [target, host]);
   return createPortal(<div data-tour-ui className="tour-layer">
-    {layout && <div className="tour-spotlight" style={{ left: layout.left - 3, top: layout.top - 3, width: layout.width + 6, height: layout.height + 6 }} />}
+    {layout && layout.width > 0 && layout.height > 0 && <div className="tour-spotlight" style={{ left: layout.left - 3, top: layout.top - 3, width: layout.width + 6, height: layout.height + 6 }} />}
     <div ref={box} className="tour-anchor" data-side={layout?.side} data-compact={layout?.compact || undefined} style={{ left: layout?.x ?? 0, top: layout?.y ?? 0, visibility: layout ? 'visible' : 'hidden', '--tour-arrow': `${layout?.arrow ?? 20}px` } as React.CSSProperties}>{children}<i className="tour-arrow" aria-hidden="true" /></div>
-  </div>, host.matches('dialog') ? host : document.body);
+  </div>, host);
 }

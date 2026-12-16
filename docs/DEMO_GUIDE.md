@@ -4,6 +4,12 @@ The demo needs no account and no setup. Open Studyspace and it starts in a popul
 
 **Recommended subject: Mathematics.** Its topics (Quadratic equations, Functions and Differentiation) are linked on the knowledge map, it has an exam on Friday 18 December, and its sessions include flashcards, a mixed-format quiz and written-answer feedback.
 
+## Optional Essential Tour
+
+Choose **Start tour** on the welcome card for 14 steps across seven chapters. It introduces Maya’s recommendation on Home, Subjects and Materials, Topics and the Knowledge Map, Guided and Free Study, mastery and feedback, Calendar, and Profile. The tour opens actual controls and sample previews without saving learning progress or changing the plan.
+
+Use **Skip tour** to go straight to the demonstration below. **? Help** in the header offers contextual guides for individual features, plus options to resume or restart the Essential Tour. You can explore one feature at a time and return for more detail as needed.
+
 ## What is real and what is sample
 
 - **Real:** the mastery estimates and the study plan come from the same deterministic engines as personal accounts. Every quiz or diagnostic you submit updates mastery, and the plan adapts straight away. Objective questions are marked automatically.
@@ -49,7 +55,8 @@ The demo needs no account and no setup. Open Studyspace and it starts in a popul
 ## Reset
 
 **Profile → Reset demo changes** restores the original sample workspace, plan and progress in this browser.
+To reset guidance separately, choose **? Help → Reset tutorial preferences → Reset tutorials only**.
 
 ## Personal accounts
 
-To show the real account flow, choose **Account** in the header. See the [user guide](USER_GUIDE.md). Personal accounts use live AI for analysis, generation and written marking, and each request uses the account's daily allowance.
+To show the real account flow, choose **Account** in the header. Personal accounts receive guidance during the four-step setup and can take the Essential Tour in the workspace. Personal accounts use live AI for analysis, generation and written marking on explicit request, and each request uses the account's daily allowance. [User guide](USER_GUIDE.md#3-complete-initial-setup)

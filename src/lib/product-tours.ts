@@ -146,7 +146,7 @@ export const featureTours: FeatureTour[] = [
   { id: 'routine', name: 'Profile · Routine', family: 'Profile', route: '/profile', steps: routine },
 ];
 
-export type WalkthroughState = { status: 'active' | 'complete' | 'skipped'; index: number };
+export type WalkthroughState = { status: 'active' | 'complete' | 'skipped'; index: number; version?: number };
 export type TourPreferences = { all?: boolean; walkthrough?: WalkthroughState; tours: Record<string, { status: 'active' | 'complete' | 'skipped'; step: string }> };
 export const tourKey = (scope: string) => `studyspace:tour:v2:${scope}`;
 export function readTourPreferences(raw: string | null): TourPreferences {
@@ -160,7 +160,7 @@ export function readTourPreferences(raw: string | null): TourPreferences {
     }
     const walk = value.walkthrough;
     const walkthrough = walk && ['active', 'complete', 'skipped'].includes(walk.status) && Number.isInteger(walk.index) && walk.index >= 0
-      ? { status: walk.status as WalkthroughState['status'], index: walk.index } : undefined;
+      ? { status: walk.status as WalkthroughState['status'], index: walk.version === 2 ? walk.index : 0, version: 2 } : undefined;
     return { all: value.all === true, walkthrough, tours };
   } catch { return { tours: {} }; }
 }

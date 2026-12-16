@@ -9,6 +9,8 @@ Studyspace is an adaptive revision workspace that helps students turn their own 
 
 ## Judge walkthrough
 
+The tutorial release candidate offers an optional **Essential Tour** with 14 steps across seven chapters. It opens real views and sample previews. Contextual guides in **? Help** let learners find more detail when they need it, and short prompts accompany personal setup. Learners can skip guidance, return later or choose a single feature, keeping the initial introduction manageable. [Demo guide](../DEMO_GUIDE.md#optional-essential-tour)
+
 1. Open the public demo, which needs no account, or watch the standalone 1:57 product video.
 2. In the sample workspace, reset demo changes in Profile and inspect Maya’s calendar. Open Differentiation, submit objective practice and review Subjects and Calendar.
 3. Look at evidence confidence, optional diagnostics and the ability to move sessions or choose Free Study. See [learner scenarios](USER_SCENARIOS.md) for branches and fallback.

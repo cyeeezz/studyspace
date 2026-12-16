@@ -4,7 +4,7 @@ This guide follows a new student from first visit to everyday revision. The five
 
 ## 1. Explore the demo
 
-Open Studyspace without signing in. The demo workspace is already populated with sample subjects, notes, flashcards, quizzes and a study plan, and works entirely in your browser. Nothing you do there is sent to a server. Use **Profile → Reset demo changes** to start again. The [demo guide](DEMO_GUIDE.md) suggests a short tour.
+Open Studyspace without signing in. The demo workspace is already populated with sample subjects, notes, flashcards, quizzes and a study plan, and works entirely in your browser. Nothing you do there is sent to a server. Use **Profile → Reset demo changes** to restore the sample learning state. See the [demo guide](DEMO_GUIDE.md) for the Essential Tour and a hands-on demonstration.
 
 ## 2. Create an account and sign in
 
@@ -14,12 +14,20 @@ Your personal workspace is separate from the demo and starts empty.
 
 ## 3. Complete initial setup
 
-A short four-step setup starts after your first sign-in. You can leave at any time with **Leave setup** and continue later from **Profile → Review setup**.
+A short four-step setup starts after your first sign-in. Contextual guidance introduces the relevant fields as you reach each stage. You can skip the guidance and continue setup yourself, or choose **Leave setup** and continue later from **Profile → Review setup**.
 
 1. **Let’s make it yours.** Your display name, time zone and appearance (light, dark or system).
 2. **Your study routine.** Study minutes for each day of the week and your preferred session duration.
 3. **Your first subject.** Name a subject, then optionally import notes, add an exam and add topics.
 4. **You’re ready.** Optionally take a diagnostic, then enter Studyspace.
+
+### Choose how much guidance you want
+
+When you enter the workspace, **Start tour** opens the optional **Essential Tour**. Its 14 steps cover seven chapters: Home, Subjects and Materials, Topics and Knowledge Map, Study, Mastery and Feedback, Calendar, and Profile. Each step introduces one feature as you reach it. An empty personal workspace shows what you can add when you are ready.
+
+Choose **Skip tour** to leave at any time. In the header, **? Help** lets you resume an unfinished tour, restart it, or open a shorter guide for a feature you want to use. Tutorial preferences are saved in this browser separately for the demo and each personal account. **Reset tutorials only** in Help clears those preferences and keeps your study data.
+
+Tour buttons can navigate, open a preview or reveal a flashcard. You choose whether to upload anything, request AI, record progress or save a change to your plan.
 
 ## 4. Study availability and session duration
 
