@@ -5,7 +5,9 @@
 
 **The Empathetic AI Hackathon · Phase 3**
 
-[Live application](https://studyspace-beta-lovat.vercel.app) · [Public demo](https://studyspace-beta-lovat.vercel.app/demo) · [Final PowerPoint](docs/submission/Studyspace_Presentation.pptx) · [Product video](docs/submission/Studyspace_Product_Video.mp4) · [Submission guide](docs/submission/README.md)
+[Live application](https://studyspace-beta-lovat.vercel.app) · [Public demo](https://studyspace-beta-lovat.vercel.app/demo) · [Final pitch presentation (18 December)](docs/submission/Studyspace_Final_Pitch.pptx) · [Comprehensive Phase 3 presentation](docs/submission/Studyspace_Presentation.pptx) · [Product video](docs/submission/Studyspace_Product_Video.mp4) · [Submission guide](docs/submission/README.md)
+
+The 18 December pitch deck has 12 main slides and 18 appendix slides. The comprehensive Phase 3 deck contains the full submission presentation.
 
 Studyspace is an adaptive revision workspace. Students bring their own notes, Studyspace organises them into a knowledge map, turns them into source-grounded study resources, measures understanding through marked practice, and keeps a short study plan that adapts as new evidence arrives.
 
